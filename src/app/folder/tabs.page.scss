@@ -1,0 +1,22 @@
+ion-tab-bar {
+  --background: var(--app-color-surface);
+  --border: 1px solid var(--app-color-outline);
+}
+
+ion-tab-button {
+  --color: var(--app-color-muted);
+  --color-selected: var(--ion-color-primary);
+}
+
+ion-tab-button ion-icon {
+  font-size: 20px;
+}
+
+ion-tab-button .tab-icon-selected,
+ion-tab-button.tab-selected .tab-icon-outline {
+  display: none;
+}
+
+ion-tab-button.tab-selected .tab-icon-selected {
+  display: block;
+}

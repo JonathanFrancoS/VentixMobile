@@ -28,7 +28,7 @@ describe('CommercialReportService', () => {
     const reportService = TestBed.inject(CommercialReportService);
     await Promise.all([journey.initialize(), quotas.initialize()]);
     await journey.startJourney({
-      advisorName: 'Laura Gómez',
+      advisorName: 'Brian Tracy',
       advisorCode: 'AS-12',
       salesPointName: 'Tienda Central',
       salesPointCode: 'PV-8',
@@ -50,7 +50,7 @@ describe('CommercialReportService', () => {
     expect(snapshot.title).toBe('INFORME PARCIAL');
     expect(snapshot.finishedAt).toBeNull();
     expect(snapshot.journey).toMatchObject({
-      advisorName: 'Laura Gómez',
+      advisorName: 'Brian Tracy',
       advisorCode: 'AS-12',
       salesPointName: 'Tienda Central',
       city: 'Medellín',

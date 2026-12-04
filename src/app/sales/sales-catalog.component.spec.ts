@@ -59,6 +59,9 @@ describe('SalesCatalogComponent', () => {
     for (const [index, page] of pages.entries()) {
       expect(app.querySelector('.slide-heading p')?.textContent?.trim()).toBe(page.category);
       expect(app.querySelector('.slide-heading h1')?.textContent?.trim()).toBe(page.family);
+      expect(app.querySelector('.category-page')?.classList.contains('category-page--single-product')).toBe(
+        index === 3,
+      );
       expect(Array.from(app.querySelectorAll('.product-volume')).map((element) => element.textContent?.trim())).toEqual(
         page.volumes,
       );
@@ -80,7 +83,65 @@ describe('SalesCatalogComponent', () => {
     ]);
     next.click();
     fixture.detectChanges();
-    expect(fixture.componentInstance.activeSlideIndex()).toBe(pages.length - 1);
+    expect(fixture.componentInstance.activeSlideIndex()).toBe(0);
+    expect(app.querySelector('.slide-heading h1')?.textContent?.trim()).toBe('Antioqueño 24° Sin Azúcar (Verde)');
+  });
+
+  it('wraps between the first and last references using the navigation arrows', () => {
+    const app = fixture.nativeElement as HTMLElement;
+    const [previous, next] = app.querySelectorAll<HTMLElement>('.category-arrow');
+
+    previous.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.activeSlideIndex()).toBe(fixture.componentInstance.slides.length - 1);
+    expect(app.querySelector('.slide-heading h1')?.textContent?.trim()).toBe('Ron Medellín Especializado');
+
+    next.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.activeSlideIndex()).toBe(0);
+    expect(app.querySelector('.slide-heading h1')?.textContent?.trim()).toBe('Antioqueño 24° Sin Azúcar (Verde)');
+  });
+
+  it('filters reference suggestions and navigates to the selected product family', () => {
+    const app = fixture.nativeElement as HTMLElement;
+    const search = app.querySelector<HTMLInputElement>('#reference-search-input');
+
+    search?.focus();
+    fixture.detectChanges();
+    expect(app.querySelectorAll('.reference-suggestion')).toHaveLength(33);
+    expect(app.querySelector('.reference-search-icon')?.getAttribute('name')).toBe('search-outline');
+
+    if (!search) {
+      throw new Error('Reference search input was not rendered');
+    }
+    search.value = 'antioqueno tradicional rojo 1050';
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+
+    let suggestions = app.querySelectorAll<HTMLElement>('.reference-suggestion');
+    expect(suggestions).toHaveLength(1);
+    expect(suggestions[0].textContent?.trim()).toBe('Antioqueño Tradicional (Rojo) Tetrapack 1050 ml');
+
+    search.value = '750';
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    suggestions = app.querySelectorAll<HTMLElement>('.reference-suggestion');
+    expect(suggestions.length).toBeGreaterThan(0);
+    expect(Array.from(suggestions).every((suggestion) => suggestion.textContent?.trim().endsWith('750 ml'))).toBe(true);
+
+    search.value = 'antioqueno tradicional rojo 1050';
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+
+    app.querySelector<HTMLElement>('.reference-suggestion')?.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.activeSlideIndex()).toBe(2);
+    expect(app.querySelector('.slide-heading h1')?.textContent?.trim()).toBe('Antioqueño Tradicional (Rojo)');
+
+    app.querySelector<HTMLButtonElement>('.reference-search-clear')?.click();
+    fixture.detectChanges();
+    expect(search.value).toBe('');
+    expect(app.querySelectorAll('.reference-suggestion')).toHaveLength(33);
   });
 
   it('moves between family pages with a horizontal swipe in either direction', () => {
@@ -105,21 +166,36 @@ describe('SalesCatalogComponent', () => {
     expect(app.querySelector('.slide-heading h1')?.textContent?.trim()).toBe('Antioqueño 24° Sin Azúcar (Verde)');
   });
 
-  it('shows a color-specific illustration for each sales family', () => {
-    const images = fixture.componentInstance.slides.map((slide) => slide.products[0].image);
+  it('uses the matching product photo and identifies Tetrapack presentations', () => {
+    const products = fixture.componentInstance.slides.flatMap((slide) => slide.products);
     const firstCardImage = (fixture.nativeElement as HTMLElement).querySelector('.product-image img');
 
-    expect(images).toEqual([
-      '/assets/products/antioqueno-verde.svg',
-      '/assets/products/antioqueno-azul.svg',
-      '/assets/products/antioqueno-rojo.svg',
-      '/assets/products/antioqueno-premium.svg',
-      '/assets/products/ron-dorado.svg',
-      '/assets/products/ron-anejo-3.svg',
-      '/assets/products/ron-especializado.svg',
+    expect(
+      products.every((product) => product.image.startsWith('/assets/products/') && product.image.endsWith('.webp')),
+    ).toBe(true);
+    expect(new Set(products.map((product) => product.image)).size).toBe(products.length);
+    expect(firstCardImage?.getAttribute('src')).toBe(
+      '/assets/products/Aguardiente Antioqueño/Antioqueño 24° Sin Azúcar (Verde) 1750 ml.webp',
+    );
+    expect(
+      products
+        .filter((product) => product.name.endsWith(' Tetrapack'))
+        .map((product) => `${product.name} ${product.volume}`),
+    ).toEqual([
+      'Antioqueño 24° Sin Azúcar (Verde) Tetrapack 1050 ml',
+      'Antioqueño 24° Sin Azúcar (Verde) Tetrapack 260 ml',
+      'Antioqueño Sin Azúcar (Azul) Tetrapack 1050 ml',
+      'Antioqueño Sin Azúcar (Azul) Tetrapack 260 ml',
+      'Antioqueño Tradicional (Rojo) Tetrapack 1050 ml',
+      'Antioqueño Tradicional (Rojo) Tetrapack 260 ml',
+      'Ron Medellín Añejo 3 años Tetrapack 1050 ml',
+      'Ron Medellín Añejo 3 años Tetrapack 260 ml',
     ]);
-    expect(firstCardImage?.getAttribute('src')).toBe(images[0]);
-    expect(fixture.componentInstance.slides[6].products.every((product) => product.image === images[6])).toBe(true);
+    expect(
+      products.find(
+        (product) => product.name === 'Antioqueño Tradicional (Rojo) Tetrapack' && product.volume === '1050 ml',
+      )?.image,
+    ).toBe('/assets/products/Aguardiente Antioqueño/Antioqueño Tradicional (Rojo)Tetrapack 1050 ml.webp');
   });
 
   it('adds from the image and quantity controls without allowing a negative quantity', () => {

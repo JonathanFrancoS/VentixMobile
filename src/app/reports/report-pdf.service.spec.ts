@@ -9,7 +9,7 @@ describe('ReportPdfService', () => {
       generatedAt: '2026-11-21T17:00:00.000Z',
       finishedAt: null,
       journey: {
-        advisorName: 'Laura Gómez',
+        advisorName: 'Brian Tracy',
         advisorCode: 'AS-12',
         salesPointName: 'Tienda Central',
         salesPointCode: 'PV-8',
@@ -38,7 +38,7 @@ describe('ReportPdfService', () => {
       references: [
         {
           family: 'Antioqueño Tradicional (Rojo)',
-          reference: 'Antioqueño Tradicional (Rojo) joven',
+          reference: 'Antioqueño Tradicional (Rojo)',
           presentation: '375 ml',
           physicalUnits: 3,
           milliliters: 1125,
@@ -64,7 +64,7 @@ describe('ReportPdfService', () => {
       generatedAt: '2026-11-21T17:00:00.000Z',
       finishedAt: '2026-11-21T17:00:00.000Z',
       journey: {
-        advisorName: 'Laura Gómez',
+        advisorName: 'Brian Tracy',
         advisorCode: 'AS-12',
         salesPointName: 'Tienda Central',
         salesPointCode: 'PV-8',

@@ -67,8 +67,8 @@ describe('AppComponent', () => {
     fixture.detectChanges();
 
     const splash = fixture.nativeElement.querySelector('.startup-splash') as HTMLElement | null;
-    expect(splash?.textContent).toContain('Ventix Mobile');
-    expect(splash?.querySelector('img')?.getAttribute('src')).toBe('/assets/icon/favicon.png');
+    expect(splash?.querySelector('.splash-symbol')?.getAttribute('src')).toBe('/assets/splash1.png');
+    expect(splash?.querySelector('.splash-branding')?.getAttribute('src')).toBe('/assets/splash-branding1.png');
   });
 
   it('should show navigation items without labels and place the close-shift button at the bottom', async () => {
@@ -181,7 +181,7 @@ describe('AppComponent', () => {
     await Promise.all([journeyData.initialize(), quotaState.initialize()]);
     await quotaState.reset();
     await journeyData.startJourney({
-      advisorName: 'Laura Gómez',
+      advisorName: 'Brian Tracy',
       advisorCode: 'AS-12',
       salesPointName: 'Tienda Central',
       salesPointCode: '',

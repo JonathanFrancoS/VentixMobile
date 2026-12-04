@@ -296,15 +296,25 @@ app-dashboard .commercial-totals {
   gap: 8px;
 }
 
+app-dashboard .commercial-card-header,
+app-dashboard .commercial-title {
+  align-items: flex-start;
+}
+
 app-dashboard .commercial-title {
   min-width: 0;
   justify-content: flex-start;
 }
 
-app-dashboard .commercial-title ion-icon {
+app-dashboard .commercial-title .commercial-icon {
   flex: 0 0 auto;
-  color: var(--app-color-electric-blue);
-  font-size: 22px;
+  width: 32px;
+  height: 32px;
+  color: var(--app-color-navy);
+  background-color: currentColor;
+  filter: drop-shadow(0 0 1px currentColor);
+  -webkit-mask: var(--commercial-icon) center / contain no-repeat;
+  mask: var(--commercial-icon) center / contain no-repeat;
 }
 
 app-dashboard .commercial-title h3,
@@ -402,6 +412,121 @@ app-sales-catalog .product-calculation {
 app-sales-catalog .sales-summary strong {
   color: var(--app-color-navy);
   font-size: 12px;
+}
+
+app-sales-catalog .category-page--single-product .products-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr));
+}
+
+app-sales-catalog .reference-search {
+  position: relative;
+  z-index: 1;
+  margin-bottom: 12px;
+}
+
+app-sales-catalog .reference-search label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--app-color-navy);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+app-sales-catalog .reference-search input {
+  width: 100%;
+  min-height: 42px;
+  padding: 0 42px 0 40px;
+  border: 1px solid var(--app-color-outline-strong);
+  border-radius: var(--app-radius-default);
+  background: var(--app-color-surface);
+  color: var(--app-color-ink);
+  font: inherit;
+}
+
+app-sales-catalog .reference-search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+app-sales-catalog .reference-search input:focus-visible {
+  outline: 2px solid rgba(37, 99, 235, 0.35);
+  outline-offset: 2px;
+}
+
+app-sales-catalog .reference-search-control {
+  position: relative;
+}
+
+app-sales-catalog .reference-search-icon {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  transform: translateY(-50%);
+  color: var(--app-color-muted);
+  font-size: 18px;
+  pointer-events: none;
+}
+
+app-sales-catalog .reference-search-clear {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  transform: translateY(calc(-50% - 3px));
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--app-color-muted);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+app-sales-catalog .reference-search-clear:hover,
+app-sales-catalog .reference-search-clear:focus-visible {
+  background: var(--app-color-surface-subtle);
+}
+
+app-sales-catalog .reference-suggestions {
+  position: absolute;
+  z-index: 2;
+  top: calc(100% - 1px);
+  right: 0;
+  left: 0;
+  max-height: min(300px, 50vh);
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--app-color-outline);
+  border-radius: var(--app-radius-default);
+  background: var(--app-color-surface);
+  box-shadow: var(--app-shadow-raised);
+}
+
+app-sales-catalog .reference-suggestion {
+  display: block;
+  width: 100%;
+  padding: 10px;
+  border: 0;
+  border-radius: var(--app-radius-sm);
+  background: transparent;
+  color: var(--app-color-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+app-sales-catalog .reference-suggestion:hover,
+app-sales-catalog .reference-suggestion:focus-visible {
+  background: var(--app-color-surface-subtle);
+}
+
+app-sales-catalog .reference-search-empty {
+  margin: 0;
+  padding: 10px;
+  color: var(--app-color-muted);
+  font-size: 13px;
 }
 
 app-sales-catalog .product-calculation {
@@ -949,26 +1074,21 @@ app-root .startup-splash {
   display: grid;
   align-content: center;
   justify-items: center;
-  gap: 14px;
-  background: var(--app-color-navy-deep);
+  gap: 12px;
+  padding: 24px;
+  background: var(--app-color-navy-deep) url('/assets/splash-fondo.png') center / cover no-repeat;
   color: #ffffff;
   animation: startup-splash-appear 300ms ease-out both;
 }
 
-app-root .startup-splash img {
-  width: 104px;
-  height: 104px;
-  border-radius: 24px;
-  box-shadow: var(--app-shadow-raised);
+app-root .startup-splash .splash-symbol {
+  width: min(52vw, 220px);
+  height: auto;
 }
 
-app-root .startup-splash p {
-  margin: 0;
-  color: #ffffff;
-  font-family: var(--app-font-display);
-  font-size: 22px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
+app-root .startup-splash .splash-branding {
+  width: min(78vw, 360px);
+  height: auto;
 }
 
 @keyframes startup-splash-appear {

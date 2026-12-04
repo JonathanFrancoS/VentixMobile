@@ -63,13 +63,32 @@ describe('DashboardComponent', () => {
 
     const app = fixture.nativeElement as HTMLElement;
     expect(app.querySelector('h1')?.textContent).toContain('¡Hola, Jonathan! 👋');
-    expect(app.textContent).toContain('Tienda Central');
+    expect(app.textContent).toContain('Punto de venta: Tienda Central');
     expect(app.textContent).toContain('A-123');
+    const greeting = app.querySelector('.dashboard-header h1');
+    expect(greeting?.parentElement?.classList.contains('dashboard-greeting-row')).toBe(true);
+    expect(greeting?.parentElement?.querySelector('.refresh-button')).not.toBeNull();
+    expect(greeting?.parentElement?.nextElementSibling?.classList.contains('advisor-code')).toBe(true);
+    expect(greeting?.parentElement?.nextElementSibling?.nextElementSibling?.classList.contains('sales-point')).toBe(true);
     const destinations = fixture.debugElement
       .queryAll(By.directive(RouterLink))
       .map((element) => element.injector.get(RouterLink).href);
     expect(destinations).toEqual(['/folder/Registro%20de%20ventas', '/folder/Informes']);
     expect(app.textContent).toContain('Ver Informe Preliminar');
+  });
+
+  it('shows the journey start time once in the dashboard header', () => {
+    const startDateTime = journeyData.startDateTime();
+    const app = fixture.nativeElement as HTMLElement;
+
+    const startTime = app.querySelector('.dashboard-header .updated-time');
+    expect(startTime?.textContent?.trim()).toBe(startDateTime);
+    expect(startTime?.parentElement?.classList.contains('dashboard-kicker')).toBe(true);
+    expect(app.querySelector('.journey-date')).toBeNull();
+    expect(app.textContent?.split(startDateTime)).toHaveLength(2);
+    const updatedTime = app.querySelector('.sales-point + .updated-time');
+    expect(updatedTime?.textContent?.trim()).toMatch(/^Actualizado/);
+    expect(app.querySelector('.performance-card .updated-time')).toBeNull();
   });
 
   it('updates commercial family chips and colors completion at the requested thresholds', () => {
@@ -95,5 +114,15 @@ describe('DashboardComponent', () => {
     }
     fixture.detectChanges();
     expect(aguardienteCard.classList.contains('commercial-card--danger')).toBe(true);
+  });
+
+  it('shows the provided family SVG icons at the existing commercial icon size', () => {
+    const app = fixture.nativeElement as HTMLElement;
+    const icons = Array.from(app.querySelectorAll('.commercial-card .commercial-icon'));
+
+    expect(icons).toHaveLength(3);
+    expect(icons[0].getAttribute('style')).toContain('aguardiente_antioqueno_icon.svg');
+    expect(icons[1].getAttribute('style')).toContain('ron_medellin_icon.svg');
+    expect(icons[2].getAttribute('style')).toContain('ron_medellin_icon.svg');
   });
 });

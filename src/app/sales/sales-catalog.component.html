@@ -6,13 +6,7 @@
   (touchcancel)="onCarouselTouchCancel()"
 >
   <nav class="category-navigation" aria-label="Páginas del catálogo">
-    <ion-button
-      class="category-arrow"
-      fill="clear"
-      aria-label="Página anterior"
-      [disabled]="activeSlideIndex() === 0"
-      (click)="moveSlide(-1)"
-    >
+    <ion-button class="category-arrow" fill="clear" aria-label="Página anterior" (click)="moveSlide(-1)">
       ‹
     </ion-button>
 
@@ -21,13 +15,7 @@
       <h1>{{ currentSlide().family }}</h1>
     </header>
 
-    <ion-button
-      class="category-arrow"
-      fill="clear"
-      aria-label="Página siguiente"
-      [disabled]="activeSlideIndex() === slides.length - 1"
-      (click)="moveSlide(1)"
-    >
+    <ion-button class="category-arrow" fill="clear" aria-label="Página siguiente" (click)="moveSlide(1)">
       ›
     </ion-button>
   </nav>
@@ -44,10 +32,62 @@
     </div>
   </section>
 
+  <div class="reference-search" (focusin)="suggestionsVisible.set(true)" (focusout)="onSearchFocusOut($event)">
+    <label for="reference-search-input">Buscar referencia</label>
+    <div class="reference-search-control">
+      <ion-icon class="reference-search-icon" name="search-outline" aria-hidden="true"></ion-icon>
+      <input
+        #referenceSearchInput
+        id="reference-search-input"
+        type="search"
+        autocomplete="off"
+        placeholder="Escribe el nombre o la presentación"
+        role="combobox"
+        aria-autocomplete="list"
+        aria-controls="reference-suggestions"
+        aria-label="Buscar referencia por nombre o presentación"
+        [attr.aria-expanded]="suggestionsVisible()"
+        [value]="searchQuery()"
+        (input)="updateSearch($event)"
+        (keydown.escape)="closeSuggestions()"
+      />
+      @if (searchQuery()) {
+        <button
+          class="reference-search-clear"
+          type="button"
+          aria-label="Limpiar búsqueda"
+          (pointerdown)="$event.preventDefault()"
+          (click)="clearSearch(referenceSearchInput)"
+        >
+          ×
+        </button>
+      }
+    </div>
+
+    @if (suggestionsVisible()) {
+      <div id="reference-suggestions" class="reference-suggestions" role="listbox">
+        @for (suggestion of filteredSuggestions(); track suggestion.id) {
+          <button
+            class="reference-suggestion"
+            type="button"
+            role="option"
+            (pointerdown)="$event.preventDefault()"
+            (click)="selectSuggestion(suggestion)"
+          >
+            {{ suggestion.label }}
+          </button>
+        } @empty {
+          <p class="reference-search-empty" role="status">No se encontraron referencias.</p>
+        }
+      </div>
+    }
+  </div>
+
   @for (slide of [currentSlide()]; track slide.id) {
     <section
       class="category-page"
       [class.category-page--backward]="navigationDirection() < 0"
+      [class.category-page--single-product]="slide.id === 'antioqueno-real'"
       [attr.aria-label]="slide.family"
     >
       <section class="products-grid" aria-label="Presentaciones disponibles">

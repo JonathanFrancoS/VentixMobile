@@ -19,4 +19,13 @@ describe('app routes', () => {
     await router.navigateByUrl('/folder/Inbox');
     expect(router.url).toBe('/folder/Inicio');
   });
+
+  it('keeps the tab destinations available as folder routes', async () => {
+    const router = TestBed.inject(Router);
+
+    for (const folder of ['Inicio', 'Registro de ventas', 'Observaciones', 'Informes']) {
+      await router.navigateByUrl(`/folder/${folder}`);
+      expect(router.url).toBe(`/folder/${encodeURIComponent(folder)}`);
+    }
+  });
 });

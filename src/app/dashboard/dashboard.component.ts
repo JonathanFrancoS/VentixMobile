@@ -5,7 +5,6 @@ import { addIcons } from 'ionicons';
 import {
   calendarOutline,
   documentTextOutline,
-  pricetagOutline,
   refreshOutline,
   receiptOutline,
   trendingDownOutline,
@@ -25,6 +24,7 @@ const commercialGroupDefinitions = [
     id: 'aguardiente',
     title: 'Aguardiente Antioqueño',
     subtitle: 'Verde 24°, Azul, Tradicional, Real',
+    icon: '/assets/products/aguardiente_antioqueno_icon.svg',
     quotaKey: 'aguardiente',
     variants: [
       { familyId: 'antioqueno-verde', label: 'Verde 24°' },
@@ -37,6 +37,7 @@ const commercialGroupDefinitions = [
     id: 'ron-young',
     title: 'Ron Medellín joven',
     subtitle: 'Dorado y Añejo 3 años',
+    icon: '/assets/products/ron_medellin_icon.svg',
     quotaKey: 'ron-young',
     variants: [
       { familyId: 'ron-dorado', label: 'Dorado' },
@@ -47,6 +48,7 @@ const commercialGroupDefinitions = [
     id: 'ron-specialized',
     title: 'Ron Medellín especializado',
     subtitle: '5, 8, 12 y 19 años',
+    icon: '/assets/products/ron_medellin_icon.svg',
     quotaKey: 'ron-specialized',
     variants: [
       { familyId: 'ron-5-anos', label: '5 años' },
@@ -148,7 +150,6 @@ export class DashboardComponent {
     addIcons({
       calendarOutline,
       documentTextOutline,
-      pricetagOutline,
       refreshOutline,
       receiptOutline,
       trendingDownOutline,

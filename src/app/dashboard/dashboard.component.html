@@ -1,20 +1,18 @@
 <main class="dashboard-page">
   <header class="dashboard-header">
     <div>
-      <p class="dashboard-kicker">Inicio de jornada</p>
-      <h1>{{ greeting() }}</h1>
-      <p class="sales-point">{{ journeyData.values().salesPointName || 'Punto de venta pendiente' }}</p>
+      <p class="dashboard-kicker">Inicio de jornada: <span class="updated-time">{{ journeyData.startDateTime() }}</span></p>
+      <div class="dashboard-greeting-row">
+        <h1>{{ greeting() }}</h1>
+        <ion-button class="refresh-button" fill="clear" aria-label="Actualizar rendimiento" (click)="refreshMetrics()">
+          <ion-icon slot="icon-only" name="refresh-outline"></ion-icon>
+        </ion-button>
+      </div>
       <p class="advisor-code">Código del asesor: {{ journeyData.values().advisorCode || '—' }}</p>
+      <p class="sales-point">Punto de venta: {{ journeyData.values().salesPointName || 'Pendiente' }}</p>
+      <p class="updated-time">Actualizado {{ formattedUpdateTime() }}</p>
     </div>
-    <ion-button class="refresh-button" fill="clear" aria-label="Actualizar rendimiento" (click)="refreshMetrics()">
-      <ion-icon slot="icon-only" name="refresh-outline"></ion-icon>
-    </ion-button>
   </header>
-
-  <div class="journey-date">
-    <ion-icon name="calendar-outline"></ion-icon>
-    <span>Inicio: {{ journeyData.startDateTime() }}</span>
-  </div>
 
   <section class="performance-card" aria-labelledby="performance-title">
     <h2 id="performance-title">Cumplimiento total de la cuota</h2>
@@ -45,7 +43,6 @@
       </div>
     </div>
     <p class="bottles-caption">Botellas equivalentes vendidas en la jornada actual</p>
-    <p class="updated-time">Actualizado {{ formattedUpdateTime() }}</p>
   </section>
 
   <section class="quota-summary" aria-label="Resumen de cuotas y ventas">
@@ -90,7 +87,7 @@
       >
         <header class="commercial-card-header">
           <div class="commercial-title">
-            <ion-icon name="pricetag-outline" aria-hidden="true"></ion-icon>
+            <span class="commercial-icon" [style.--commercial-icon]="'url(' + group.icon + ')'" aria-hidden="true"></span>
             <div>
               <h3>{{ group.title }}</h3>
               <p>{{ group.subtitle }}</p>

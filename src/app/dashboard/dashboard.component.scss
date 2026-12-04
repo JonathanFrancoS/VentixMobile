@@ -1,9 +1,9 @@
 .dashboard-page { padding: 12px; }
-.dashboard-header { display: flex; justify-content: space-between; gap: 8px; }
+.dashboard-header{margin:0 0 12px}
+.dashboard-greeting-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .dashboard-kicker, .advisor-code, .updated-time { margin: 0; color: var(--app-color-muted); font-size: 12px; }
 .dashboard-header h1 { margin: 3px 0; font-size: 22px; }
 .sales-point { margin: 0; color: var(--app-color-ink); font-weight: 600; }
-.journey-date { display: flex; gap: 8px; margin: 12px 0; color: var(--app-color-muted); font-size: 12px; }
 .performance-card, .quota-card { border: 1px solid var(--app-color-outline); background: var(--app-color-surface); }
 .performance-card { padding: 14px; border-radius: 16px; }
 .performance-card h2 { margin: 0 0 12px; font-size: 16px; }
@@ -18,7 +18,8 @@
 .trend-icon--good, .status--good { color: var(--app-color-success-dark); }
 .trend-icon--low, .status--low { color: var(--app-color-danger-dark); }
 .bottles-caption { margin: 12px 0 3px; font-size: 13px; font-weight: 600; text-align: center; }
-.quota-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin: 12px 0; }
+.quota-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin: 12px 0; }
+.quota-card:first-child { grid-column: 1 / -1; }
 .quota-card { min-width: 0; padding: 9px 7px; border-radius: 12px; }
 .quota-card h3 { margin: 0 0 7px; color: var(--app-color-navy); font-size: 11px; }
 .quota-card-total, .quota-card-detail { display: flex; justify-content: space-between; gap: 3px; }

@@ -77,7 +77,7 @@
   padding: 3px;
   border: 0;
   border-radius: var(--app-radius-md);
-  background: var(--app-color-surface-subtle);
+  background: transparent;
   cursor: pointer;
   transition: transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
