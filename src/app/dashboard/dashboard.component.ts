@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { IonButton, IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
+  addCircle,
   calendarOutline,
   documentTextOutline,
   refreshOutline,
@@ -148,6 +149,7 @@ export class DashboardComponent {
 
   constructor() {
     addIcons({
+      addCircle,
       calendarOutline,
       documentTextOutline,
       refreshOutline,

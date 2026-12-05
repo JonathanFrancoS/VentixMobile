@@ -9,7 +9,10 @@
   @if (journeyLoadError()) {
     <div class="journey-load-error" role="alert">
       <h1>No se pudo cargar la jornada</h1>
-      <p>Comprueba el almacenamiento de la aplicación e inténtalo nuevamente.</p>
+      <p>
+        No se pudieron recuperar los datos de la jornada, las cuotas, las ventas o las observaciones. Comprueba el
+        almacenamiento e inténtalo nuevamente.
+      </p>
       <ion-button (click)="retryJourneyLoad()">Reintentar</ion-button>
     </div>
   } @else if (showJourneyWizard()) {
@@ -20,11 +23,14 @@
 
   <ion-split-pane contentId="main-content">
     <ion-menu contentId="main-content" type="overlay">
+      <ion-header class="menu-branding-header">
+        <div class="menu-branding">
+          <img src="/assets/splash-branding1.png" alt="Ventix Mobile" />
+          <span>v1.0.0</span>
+        </div>
+      </ion-header>
       <ion-content>
         <ion-list id="inbox-list">
-          <ion-list-header>Ventix Mobile</ion-list-header>
-          <ion-note>v0.1.0</ion-note>
-
           @for (p of appPages; track p; let i = $index) {
             <ion-menu-toggle auto-hide="false">
               <ion-item
@@ -51,4 +57,12 @@
     </ion-menu>
     <ion-router-outlet id="main-content"></ion-router-outlet>
   </ion-split-pane>
+
+  <app-close-journey-confirmation
+    [isOpen]="closeJourneyConfirmationOpen()"
+    confirmLabel="Cerrar jornada"
+    (cancelled)="cancelCloseJourney()"
+    (confirmed)="confirmCloseJourney()"
+    (dismissed)="cancelCloseJourney()"
+  ></app-close-journey-confirmation>
 </ion-app>

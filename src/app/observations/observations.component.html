@@ -1,4 +1,11 @@
 <main class="observations-page">
+  @if (!observationsService.initialized()) {
+    <p class="photo-error" role="status">Recuperando las observaciones guardadas...</p>
+  }
+  @if (observationsService.persistenceError(); as persistenceError) {
+    <p class="photo-error" role="alert">{{ persistenceError }}</p>
+  }
+
   <section class="new-observation">
     <h2>Nueva observación</h2>
     <textarea
@@ -8,7 +15,12 @@
       [value]="newText()"
       (input)="updateNewText($event)"
     ></textarea>
-    <button class="primary-action" type="button" [disabled]="!newText().trim()" (click)="saveNewObservation()">
+    <button
+      class="primary-action"
+      type="button"
+      [disabled]="!observationsService.initialized() || !newText().trim()"
+      (click)="saveNewObservation()"
+    >
       <ion-icon name="add-outline"></ion-icon>
       Guardar observación
     </button>
@@ -32,7 +44,7 @@
               <button
                 class="icon-action edit-action"
                 type="button"
-                [disabled]="!observationDraft(observation.id).trim()"
+                [disabled]="!observationsService.initialized() || !observationDraft(observation.id).trim()"
                 [attr.aria-label]="'Guardar observación'"
                 (click)="saveObservation(observation.id)"
               >
@@ -41,6 +53,7 @@
               <button
                 class="icon-action cancel-action"
                 type="button"
+                [disabled]="!observationsService.initialized()"
                 aria-label="Cancelar edición de observación"
                 (click)="cancelObservationEdit(observation.id)"
               >
@@ -50,6 +63,7 @@
               <button
                 class="icon-action edit-action"
                 type="button"
+                [disabled]="!observationsService.initialized()"
                 aria-label="Editar observación"
                 (click)="startEditingObservation(observation)"
               >
@@ -59,6 +73,7 @@
             <button
               class="icon-action delete-action"
               type="button"
+              [disabled]="!observationsService.initialized()"
               aria-label="Borrar observación y evidencias"
               (click)="deleteObservation(observation.id)"
             >
@@ -87,10 +102,16 @@
               type="file"
               accept="image/*"
               capture="environment"
+              [disabled]="!observationsService.initialized()"
               aria-label="Tomar o seleccionar fotografía"
               (change)="addPhoto(observation.id, $event)"
             />
-            <button class="camera-action" type="button" (click)="openPhotoPicker(newPhotoInput)">
+            <button
+              class="camera-action"
+              type="button"
+              [disabled]="!observationsService.initialized()"
+              (click)="openPhotoPicker(newPhotoInput)"
+            >
               <ion-icon name="camera-outline"></ion-icon>
               Tomar fotografía
             </button>
@@ -110,6 +131,7 @@
                     type="file"
                     accept="image/*"
                     capture="environment"
+                    [disabled]="!observationsService.initialized()"
                     aria-label="Seleccionar fotografía de reemplazo"
                     (change)="replacePhoto(observation.id, photo.id, $event)"
                   />
@@ -118,7 +140,9 @@
                       <button
                         class="icon-action edit-action"
                         type="button"
-                        [disabled]="!hasPendingPhoto(photoKey(observation.id, photo.id))"
+                        [disabled]="
+                          !observationsService.initialized() || !hasPendingPhoto(photoKey(observation.id, photo.id))
+                        "
                         aria-label="Guardar fotografía"
                         (click)="savePhotoReplacement(observation.id, photo.id)"
                       >
@@ -127,6 +151,7 @@
                       <button
                         class="icon-action cancel-action"
                         type="button"
+                        [disabled]="!observationsService.initialized()"
                         aria-label="Cancelar cambio de fotografía"
                         (click)="cancelPhotoEdit(photoKey(observation.id, photo.id))"
                       >
@@ -135,6 +160,7 @@
                       <button
                         class="camera-action"
                         type="button"
+                        [disabled]="!observationsService.initialized()"
                         (click)="openPhotoPicker(replacePhotoInput)"
                       >
                         Cambiar
@@ -143,6 +169,7 @@
                       <button
                         class="icon-action edit-action"
                         type="button"
+                        [disabled]="!observationsService.initialized()"
                         aria-label="Editar fotografía"
                         (click)="startPhotoEdit(photoKey(observation.id, photo.id), replacePhotoInput)"
                       >
@@ -152,6 +179,7 @@
                     <button
                       class="icon-action delete-action"
                       type="button"
+                      [disabled]="!observationsService.initialized()"
                       aria-label="Borrar fotografía"
                       (click)="deletePhoto(observation.id, photo.id)"
                     >

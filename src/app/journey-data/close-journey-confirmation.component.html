@@ -1,0 +1,61 @@
+<ion-modal
+  class="close-journey-modal"
+  [isOpen]="isOpen()"
+  [backdropDismiss]="false"
+  aria-labelledby="close-journey-title"
+  aria-describedby="close-journey-description"
+  (didDismiss)="dismissed.emit()"
+>
+  <ng-template>
+    <section class="close-journey-dialog">
+      <div
+        class="close-journey-warning"
+        [class.close-journey-warning--info]="tone() === 'info'"
+        aria-hidden="true"
+      >
+        <ion-icon [name]="tone() === 'info' ? 'information-circle-outline' : 'warning-outline'"></ion-icon>
+      </div>
+      <h2 id="close-journey-title">{{ title() }}</h2>
+      <p id="close-journey-description" class="close-journey-intro">{{ message() }}</p>
+
+      @if (question()) {
+        <p class="close-journey-question">{{ question() }}</p>
+      }
+
+      @if (showDataDetails()) {
+        <div class="close-journey-data">
+          <h3>Se eliminarán los siguientes datos:</h3>
+          <ul>
+            <li>
+              <ion-icon name="cart-outline" aria-hidden="true"></ion-icon>
+              <span>Ventas y cuotas</span>
+            </li>
+            <li>
+              <ion-icon name="chatbubble-outline" aria-hidden="true"></ion-icon>
+              <span>Observaciones</span>
+            </li>
+            <li>
+              <ion-icon name="server-outline" aria-hidden="true"></ion-icon>
+              <span>Información de la jornada</span>
+            </li>
+          </ul>
+        </div>
+
+        <p class="close-journey-platform-note">{{ platformNote() }}</p>
+      }
+
+      <footer class="close-journey-actions">
+        <ion-button expand="block" fill="outline" (click)="cancelled.emit()">Cancelar</ion-button>
+        <ion-button
+          class="close-journey-confirm"
+          [class.close-journey-confirm--danger]="tone() !== 'info'"
+          expand="block"
+          [color]="tone() === 'info' ? 'primary' : 'danger'"
+          (click)="confirmed.emit()"
+        >
+          {{ confirmLabel() }}
+        </ion-button>
+      </footer>
+    </section>
+  </ng-template>
+</ion-modal>

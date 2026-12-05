@@ -58,7 +58,7 @@ export class SalesCatalogComponent {
       return queryTerms.every((term) => labelTokens.some((labelToken) => labelToken.startsWith(term)));
     });
   });
-  private readonly salesState = inject(SalesStateService);
+  readonly salesState = inject(SalesStateService);
   readonly totals = this.salesState.totals;
 
   private touchStart: { x: number; y: number } | null = null;

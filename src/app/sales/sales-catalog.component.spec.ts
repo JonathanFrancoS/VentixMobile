@@ -1,16 +1,20 @@
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
+import { Preferences } from '@capacitor/preferences';
 
 import { SalesCatalogComponent } from './sales-catalog.component';
+import { SalesStateService } from './sales-state.service';
 
 describe('SalesCatalogComponent', () => {
   let fixture: ComponentFixture<SalesCatalogComponent>;
 
   beforeEach(async () => {
+    await Preferences.remove({ key: 'ventix.sales.v1' });
     await TestBed.configureTestingModule({
       imports: [SalesCatalogComponent],
     }).compileComponents();
 
+    await TestBed.inject(SalesStateService).initialize();
     fixture = TestBed.createComponent(SalesCatalogComponent);
     fixture.detectChanges();
   });

@@ -16,11 +16,16 @@ export class JourneyLifecycleService {
   private readonly router = inject(Router);
 
   async closeJourney(options: { navigateToHome?: boolean } = {}): Promise<void> {
-    await Promise.all([this.journeyData.initialize(), this.quotaState.initialize()]);
+    await Promise.all([
+      this.journeyData.initialize(),
+      this.quotaState.initialize(),
+      this.salesState.initialize(),
+      this.observationsService.initialize(),
+    ]);
+    await this.observationsService.reset();
+    await this.salesState.reset();
     await this.quotaState.reset();
     await this.journeyData.createNewJourney();
-    this.salesState.reset();
-    this.observationsService.reset();
 
     if (options.navigateToHome !== false && this.router.url !== '/folder/Inicio') {
       const navigated = await this.router.navigateByUrl('/folder/Inicio');

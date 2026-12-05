@@ -53,6 +53,52 @@ describe('QuotaOnboardingComponent', () => {
     expect(stored.value).toContain('"configured":true');
   });
 
+  it('requires all three general quotas to be at least one', async () => {
+    const app = fixture.nativeElement as HTMLElement;
+    (app.querySelector('.quota-mode-card') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const aguardientes = app.querySelector('#quota-total-aguardientes') as HTMLInputElement;
+    const ronesJovenes = app.querySelector('#quota-total-ron-joven') as HTMLInputElement;
+    const ronesEspecializados = app.querySelector('#quota-total-ron-especializado') as HTMLInputElement;
+    expect(aguardientes.labels?.[0]?.textContent?.trim()).toBe('Aguardiente Antioqueño');
+    expect([aguardientes.min, ronesJovenes.min, ronesEspecializados.min]).toEqual(['1', '1', '1']);
+
+    aguardientes.value = '1';
+    aguardientes.dispatchEvent(new Event('input', { bubbles: true }));
+    ronesJovenes.value = '1';
+    ronesJovenes.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    (app.querySelector('.quota-setup-submit') as HTMLElement).click();
+    fixture.detectChanges();
+
+    expect(quotaState.configured()).toBe(false);
+    expect(app.querySelector('.quota-setup-error')?.textContent?.trim()).toBe(
+      'Ingresa un número entero mayor o igual que 1 en los tres campos.',
+    );
+
+    ronesEspecializados.value = '0';
+    ronesEspecializados.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    (app.querySelector('.quota-setup-submit') as HTMLElement).click();
+    fixture.detectChanges();
+
+    expect(quotaState.configured()).toBe(false);
+    expect(app.querySelector('.quota-setup-error')?.textContent?.trim()).toBe(
+      'Ingresa un número entero mayor o igual que 1 en los tres campos.',
+    );
+
+    ronesEspecializados.value = '1';
+    ronesEspecializados.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    (app.querySelector('.quota-setup-submit') as HTMLElement).click();
+
+    await vi.waitFor(() => expect(quotaState.configured()).toBe(true));
+    expect(quotaState.totals()['aguardiente']).toBe(1);
+    expect(quotaState.totals()['ron-young']).toBe(1);
+    expect(quotaState.totals()['ron-specialized']).toBe(1);
+  });
+
   it('restores the configured quota mode after restarting the app', async () => {
     await Preferences.set({
       key: 'ventix.quotas.v1',
@@ -111,5 +157,43 @@ describe('QuotaOnboardingComponent', () => {
     expect(quotaState.totals()['aguardiente']).toBe(9);
     expect(quotaState.totals()['ron-young']).toBe(3);
     expect(quotaState.totals()['ron-combined']).toBe(3);
+  });
+
+  it('requires a positive quota in at least one product reference', async () => {
+    const app = fixture.nativeElement as HTMLElement;
+    (app.querySelectorAll('.quota-mode-card')[1] as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    (app.querySelector('.quota-setup-submit') as HTMLElement).click();
+    fixture.detectChanges();
+
+    expect(quotaState.configured()).toBe(false);
+    expect(app.querySelector('.quota-setup-error')?.textContent?.trim()).toBe(
+      'Ingresa una cuota mayor que cero en al menos una referencia.',
+    );
+    expect((await Preferences.get({ key: 'ventix.quotas.v1' })).value).toBeNull();
+
+    const onlyQuota = quotaSections[1].families[0].products[0];
+    const onlyInput = app.querySelector(`#setup-${onlyQuota.id}`) as HTMLInputElement;
+    onlyInput.value = '0';
+    onlyInput.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    (app.querySelector('.quota-setup-submit') as HTMLElement).click();
+    fixture.detectChanges();
+
+    expect(quotaState.configured()).toBe(false);
+    expect(app.querySelector('.quota-setup-error')?.textContent?.trim()).toBe(
+      'Ingresa una cuota mayor que cero en al menos una referencia.',
+    );
+
+    onlyInput.value = '7';
+    onlyInput.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    (app.querySelector('.quota-setup-submit') as HTMLElement).click();
+
+    await vi.waitFor(() => expect(quotaState.configured()).toBe(true));
+    expect(quotaState.productQuotas()[onlyQuota.id]).toBe(7);
+    expect(quotaState.totals()['aguardiente']).toBe(0);
+    expect(quotaState.totals()['ron-young']).toBe(7);
   });
 });

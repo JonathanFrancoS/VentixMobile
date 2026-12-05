@@ -101,8 +101,15 @@ export class QuotaOnboardingComponent {
       const aguardientes = parseQuota(this.totalAguardientes());
       const ronesJovenes = parseQuota(this.totalRonesJovenes());
       const ronesEspecializados = parseQuota(this.totalRonesEspecializados());
-      if (aguardientes === null || ronesJovenes === null || ronesEspecializados === null) {
-        this.errorMessage.set('Ingresa un número entero igual o mayor que cero en los tres campos.');
+      if (
+        aguardientes === null ||
+        ronesJovenes === null ||
+        ronesEspecializados === null ||
+        aguardientes < 1 ||
+        ronesJovenes < 1 ||
+        ronesEspecializados < 1
+      ) {
+        this.errorMessage.set('Ingresa un número entero mayor o igual que 1 en los tres campos.');
         return;
       }
     } else if (this.mode() !== 'products') {
@@ -119,8 +126,14 @@ export class QuotaOnboardingComponent {
           Number(this.totalRonesEspecializados()),
         );
       } else {
+        const productValues = this.productValues();
+        if (!Object.values(productValues).some((value) => value.trim() !== '')) {
+          this.errorMessage.set('Ingresa una cuota mayor que cero en al menos una referencia.');
+          return;
+        }
+
         const values: Record<string, number> = {};
-        for (const [productId, value] of Object.entries(this.productValues())) {
+        for (const [productId, value] of Object.entries(productValues)) {
           if (!value.trim()) {
             values[productId] = 0;
             continue;
@@ -133,6 +146,12 @@ export class QuotaOnboardingComponent {
           }
           values[productId] = parsed;
         }
+
+        if (!Object.values(values).some((value) => value > 0)) {
+          this.errorMessage.set('Ingresa una cuota mayor que cero en al menos una referencia.');
+          return;
+        }
+
         await this.quotaState.configureProducts(values);
       }
     } catch {

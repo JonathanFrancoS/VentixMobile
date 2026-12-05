@@ -1,7 +1,7 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, ViewChild } from '@angular/core';
 import { Router } from '@angular/router';
+import { Capacitor } from '@capacitor/core';
 import {
-  AlertController,
   IonButton,
   IonContent,
   IonFooter,
@@ -9,19 +9,22 @@ import {
   IonIcon,
   IonModal,
   IonTitle,
+  ToastController,
   IonToolbar,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import {
   alertCircleOutline,
   checkmarkCircleOutline,
+  download,
   downloadOutline,
-  eyeOutline,
-  shareOutline,
+  shareSocial,
+  shareSocialOutline,
   trendingUpOutline,
 } from 'ionicons/icons';
 import type { jsPDF } from 'jspdf';
 
+import { CloseJourneyConfirmationComponent } from '../journey-data/close-journey-confirmation.component';
 import { JourneyLifecycleService } from '../journey-data/journey-lifecycle.service';
 
 import {
@@ -35,28 +38,47 @@ import { ReportPdfService } from './report-pdf.service';
 @Component({
   selector: 'app-commercial-report',
   templateUrl: './commercial-report.component.html',
-  imports: [IonButton, IonContent, IonFooter, IonHeader, IonIcon, IonModal, IonTitle, IonToolbar],
+  imports: [
+    CloseJourneyConfirmationComponent,
+    IonButton,
+    IonContent,
+    IonFooter,
+    IonHeader,
+    IonIcon,
+    IonModal,
+    IonTitle,
+    IonToolbar,
+  ],
 })
 export class CommercialReportComponent {
   readonly report = computed(() => this.reportService.createSnapshot('partial'));
   readonly previewSnapshot = signal<CommercialReportSnapshot | null>(null);
+  readonly previewPdfReady = signal(false);
+  readonly isPreparingPreview = signal(false);
   readonly isBusy = signal(false);
+  readonly activeDelivery = signal<'download' | 'share' | null>(null);
   readonly errorMessage = signal('');
+  readonly closeJourneyConfirmationOpen = signal(false);
+  readonly pendingFinalDelivery = signal<'download' | 'share' | null>(null);
+
+  @ViewChild('reportPreviewModal') private reportPreviewModal?: IonModal;
 
   private readonly reportService = inject(CommercialReportService);
   private readonly pdfService = inject(ReportPdfService);
   private readonly journeyLifecycle = inject(JourneyLifecycleService);
-  private readonly alertController = inject(AlertController);
   private readonly router = inject(Router);
+  private readonly toastController = inject(ToastController);
   private previewPdf: jsPDF | null = null;
+  private previewGeneration = 0;
 
   constructor() {
     addIcons({
       alertCircleOutline,
       checkmarkCircleOutline,
+      download,
       downloadOutline,
-      eyeOutline,
-      shareOutline,
+      shareSocial,
+      shareSocialOutline,
       trendingUpOutline,
     });
   }
@@ -99,42 +121,68 @@ export class CommercialReportComponent {
     return category.percentage >= 100 ? 'met' : 'pending';
   }
 
-  protected async togglePreview(): Promise<void> {
-    await this.openPreview('final');
+  protected openFinalPreview(): void {
+    this.openPreview('final');
   }
 
-  protected async togglePartialPreview(): Promise<void> {
-    await this.openPreview('partial');
+  protected openPartialPreview(): void {
+    this.openPreview('partial');
   }
 
-  private async openPreview(kind: ReportKind): Promise<void> {
-    if (this.previewSnapshot()) {
-      this.closePreview();
-      return;
-    }
-    if (this.isBusy()) {
+  private openPreview(kind: ReportKind): void {
+    if (this.isBusy() || this.previewSnapshot()) {
       return;
     }
 
     this.isBusy.set(true);
+    this.isPreparingPreview.set(true);
+    this.previewPdfReady.set(false);
     this.errorMessage.set('');
+    this.previewPdf = null;
     try {
       const snapshot = this.reportService.createSnapshot(kind);
-      this.previewPdf = await this.pdfService.createPdf(snapshot);
+      const generation = ++this.previewGeneration;
       this.previewSnapshot.set(snapshot);
+      setTimeout(() => void this.preparePreviewPdf(snapshot, generation), 0);
     } catch (error) {
       console.error(`No se pudo crear la vista previa del informe ${kind}.`, error);
-      this.errorMessage.set(
-        'No se pudo crear la vista previa. Revisa las fotografías adjuntas e inténtalo nuevamente.',
-      );
-    } finally {
+      this.isPreparingPreview.set(false);
       this.isBusy.set(false);
+      this.errorMessage.set('No se pudo crear la vista previa del informe. Inténtalo nuevamente.');
+    }
+  }
+
+  private async preparePreviewPdf(snapshot: CommercialReportSnapshot, generation: number): Promise<void> {
+    try {
+      const pdf = await this.pdfService.createPdf(snapshot);
+      if (generation === this.previewGeneration && this.previewSnapshot() === snapshot) {
+        this.previewPdf = pdf;
+        this.previewPdfReady.set(true);
+      }
+    } catch (error) {
+      console.error(`No se pudo crear la vista previa del informe ${snapshot.kind}.`, error);
+      if (generation === this.previewGeneration && this.previewSnapshot() === snapshot) {
+        this.errorMessage.set(
+          'No se pudo preparar el PDF. Revisa las fotografías adjuntas e inténtalo nuevamente.',
+        );
+      }
+    } finally {
+      if (generation === this.previewGeneration) {
+        this.isPreparingPreview.set(false);
+        this.isBusy.set(false);
+      }
     }
   }
 
   protected closePreview(): void {
+    this.previewGeneration += 1;
     this.previewSnapshot.set(null);
     this.previewPdf = null;
+    this.previewPdfReady.set(false);
+    if (this.isPreparingPreview()) {
+      this.isPreparingPreview.set(false);
+      this.isBusy.set(false);
+    }
   }
 
   protected async downloadPartialReport(): Promise<void> {
@@ -150,8 +198,10 @@ export class CommercialReportComponent {
       return;
     }
 
+    this.activeDelivery.set(delivery);
     this.isBusy.set(true);
     this.errorMessage.set('');
+    let reportDelivered = false;
     try {
       const snapshot = this.previewSnapshot();
       const pdf = this.previewPdf;
@@ -161,54 +211,97 @@ export class CommercialReportComponent {
 
       if (delivery === 'download') {
         await this.pdfService.downloadPdf(pdf, this.pdfService.filename(snapshot));
+        await this.showDownloadSuccessToast();
       } else {
         await this.pdfService.sharePdf(pdf, this.pdfService.filename(snapshot), snapshot.title);
       }
+      reportDelivered = true;
+      await this.dismissPreviewModal();
       if (!(await this.router.navigateByUrl('/folder/Inicio'))) {
         throw new Error('El informe parcial se generó, pero no se pudo volver a Inicio.');
       }
     } catch (error) {
       console.error(`No se pudo ${delivery === 'download' ? 'descargar' : 'compartir'} el informe parcial.`, error);
-      this.errorMessage.set(
-        `No se pudo ${delivery === 'download' ? 'descargar' : 'compartir'} el PDF parcial. La jornada sigue activa; inténtalo nuevamente.`,
-      );
+      this.errorMessage.set(reportDelivered
+        ? 'El PDF parcial se entregó, pero no se pudo cerrar la vista previa o volver a Inicio. La jornada sigue activa.'
+        : `No se pudo ${delivery === 'download' ? 'descargar' : 'compartir'} el PDF parcial. La jornada sigue activa; inténtalo nuevamente.`);
     } finally {
       this.isBusy.set(false);
+      this.activeDelivery.set(null);
     }
   }
 
-  protected async downloadFinalReport(): Promise<void> {
-    await this.confirmFinalReport('download');
+  private async dismissPreviewModal(): Promise<void> {
+    const modal = this.reportPreviewModal;
+    if (!modal) {
+      throw new Error('No se pudo cerrar la vista previa del informe.');
+    }
+
+    const dismissed = await modal.dismiss();
+    if (!dismissed) {
+      throw new Error('No se pudo cerrar la vista previa del informe.');
+    }
+    this.closePreview();
   }
 
-  protected async shareFinalReport(): Promise<void> {
-    await this.confirmFinalReport('share');
+  private async showDownloadSuccessToast(): Promise<void> {
+    const message =
+      Capacitor.getPlatform() === 'android'
+        ? 'PDF descargado en la memoria del dispositivo: Archivos > Documentos > Ventix Mobile.'
+        : 'PDF descargado. Revisa la carpeta Descargas del navegador.';
+    try {
+      const toast = await this.toastController.create({
+        message,
+        duration: 4000,
+        position: 'bottom',
+        color: 'success',
+      });
+      await toast.present();
+    } catch (error) {
+      console.error('El PDF se descargó, pero no se pudo mostrar el aviso de confirmación.', error);
+      this.errorMessage.set('El PDF se descargó, pero no se pudo mostrar el aviso de confirmación.');
+    }
   }
 
-  private async confirmFinalReport(delivery: 'download' | 'share'): Promise<void> {
+  protected downloadFinalReport(): void {
+    this.requestFinalReportConfirmation('download');
+  }
+
+  protected shareFinalReport(): void {
+    this.requestFinalReportConfirmation('share');
+  }
+
+  private requestFinalReportConfirmation(delivery: 'download' | 'share'): void {
     if (this.isBusy()) {
       return;
     }
 
-    this.isBusy.set(true);
     this.errorMessage.set('');
+    this.pendingFinalDelivery.set(delivery);
+    this.closeJourneyConfirmationOpen.set(true);
+  }
+
+  protected dismissFinalReportConfirmation(): void {
+    this.closeJourneyConfirmationOpen.set(false);
+    this.pendingFinalDelivery.set(null);
+  }
+
+  protected cancelFinalReportConfirmation(): void {
+    this.dismissFinalReportConfirmation();
+    this.closePreview();
+  }
+
+  protected async confirmFinalReport(): Promise<void> {
+    const delivery = this.pendingFinalDelivery();
+    if (!delivery || this.isBusy()) {
+      return;
+    }
+
+    this.dismissFinalReportConfirmation();
+    this.activeDelivery.set(delivery);
+    this.isBusy.set(true);
     let reportDelivered = false;
     try {
-      const alert = await this.alertController.create({
-        header: 'Cerrar jornada',
-        message: `Se ${delivery === 'download' ? 'descargará' : 'compartirá'} el PDF y se borrarán las ventas, cuotas, observaciones y datos de esta jornada. ¿Deseas continuar?`,
-        buttons: [
-          { text: 'Cancelar', role: 'cancel' },
-          { text: `${delivery === 'download' ? 'Descargar' : 'Compartir'} y cerrar`, role: 'destructive' },
-        ],
-      });
-      await alert.present();
-      const { role } = await alert.onDidDismiss();
-      if (role !== 'destructive') {
-        this.closePreview();
-        return;
-      }
-
       const pdf = this.previewPdf;
       const snapshot = this.previewSnapshot();
       if (!pdf || !snapshot || snapshot.kind !== 'final') {
@@ -218,10 +311,12 @@ export class CommercialReportComponent {
 
       if (delivery === 'download') {
         await this.pdfService.downloadPdf(pdf, this.pdfService.filename(snapshot));
+        await this.showDownloadSuccessToast();
       } else {
         await this.pdfService.sharePdf(pdf, this.pdfService.filename(snapshot), snapshot.title);
       }
       reportDelivered = true;
+      await this.dismissPreviewModal();
       await this.journeyLifecycle.closeJourney();
     } catch (error) {
       console.error('No se pudo completar la entrega del cierre final.', error);
@@ -232,6 +327,7 @@ export class CommercialReportComponent {
       );
     } finally {
       this.isBusy.set(false);
+      this.activeDelivery.set(null);
     }
   }
 }

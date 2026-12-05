@@ -12,12 +12,14 @@ describe('CommercialReportService', () => {
   beforeEach(async () => {
     await Preferences.remove({ key: 'ventix.journey.v1' });
     await Preferences.remove({ key: 'ventix.quotas.v1' });
+    await Preferences.remove({ key: 'ventix.observations.v1' });
     TestBed.configureTestingModule({ providers: [CommercialReportService] });
   });
 
   afterEach(async () => {
     await Preferences.remove({ key: 'ventix.journey.v1' });
     await Preferences.remove({ key: 'ventix.quotas.v1' });
+    await Preferences.remove({ key: 'ventix.observations.v1' });
   });
 
   it('consolidates categories and captures an independent snapshot for a partial report', async () => {
@@ -26,7 +28,7 @@ describe('CommercialReportService', () => {
     const sales = TestBed.inject(SalesStateService);
     const observations = TestBed.inject(ObservationsService);
     const reportService = TestBed.inject(CommercialReportService);
-    await Promise.all([journey.initialize(), quotas.initialize()]);
+    await Promise.all([journey.initialize(), quotas.initialize(), observations.initialize()]);
     await journey.startJourney({
       advisorName: 'Brian Tracy',
       advisorCode: 'AS-12',
@@ -44,7 +46,7 @@ describe('CommercialReportService', () => {
     sales.adjustQuantity('ron-dorado-1', 1);
     sales.adjustQuantity('ron-dorado-1', 1);
     sales.adjustQuantity('ron-5-anos-0', 1);
-    observations.addObservation('Exhibición completa');
+    await observations.addObservation('Exhibición completa');
 
     const snapshot = reportService.createSnapshot('partial');
     expect(snapshot.title).toBe('INFORME PARCIAL');
@@ -75,7 +77,7 @@ describe('CommercialReportService', () => {
     expect(snapshot.observations[0].text).toBe('Exhibición completa');
 
     sales.adjustQuantity('antioqueno-verde-4', 1);
-    observations.addObservation('Se conserva el informe generado');
+    await observations.addObservation('Se conserva el informe generado');
     expect(snapshot.totalEquivalentBottles).toBe(3);
     expect(snapshot.observations).toHaveLength(1);
     expect(sales.totals().total).toBeGreaterThan(snapshot.totalEquivalentBottles);

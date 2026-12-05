@@ -32,6 +32,12 @@
     </div>
   </section>
 
+  @if (!salesState.initialized()) {
+    <p class="sales-persistence-message" role="status">Recuperando las ventas guardadas...</p>
+  } @else if (salesState.persistenceError(); as persistenceError) {
+    <p class="sales-persistence-message" role="alert">{{ persistenceError }}</p>
+  }
+
   <div class="reference-search" (focusin)="suggestionsVisible.set(true)" (focusout)="onSearchFocusOut($event)">
     <label for="reference-search-input">Buscar referencia</label>
     <div class="reference-search-control">
@@ -96,6 +102,7 @@
             <button
               class="product-image"
               type="button"
+              [disabled]="!salesState.initialized()"
               [attr.aria-label]="'Agregar una unidad de ' + product.name + ', ' + product.volume"
               (click)="adjustQuantity(product.id, 1)"
             >
@@ -111,7 +118,7 @@
                 fill="solid"
                 color="primary"
                 [attr.aria-label]="'Restar una unidad de ' + product.volume"
-                [disabled]="quantity(product.id) === 0"
+                [disabled]="!salesState.initialized() || quantity(product.id) === 0"
                 (click)="adjustQuantity(product.id, -1)"
               >
                 −
@@ -123,6 +130,7 @@
                 class="quantity-button"
                 fill="solid"
                 color="primary"
+                [disabled]="!salesState.initialized()"
                 [attr.aria-label]="'Agregar una unidad de ' + product.volume"
                 (click)="adjustQuantity(product.id, 1)"
               >

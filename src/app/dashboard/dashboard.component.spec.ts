@@ -74,7 +74,10 @@ describe('DashboardComponent', () => {
       .queryAll(By.directive(RouterLink))
       .map((element) => element.injector.get(RouterLink).href);
     expect(destinations).toEqual(['/folder/Registro%20de%20ventas', '/folder/Informes']);
-    expect(app.textContent).toContain('Ver Informe Preliminar');
+    expect(app.textContent).toContain('Registrar venta');
+    expect(app.textContent).toContain('Ver informe');
+    expect(app.querySelector('.dashboard-actions ion-icon[name="add-circle"]')).not.toBeNull();
+    expect(app.querySelector('.dashboard-actions ion-icon[name="document-text-outline"]')).not.toBeNull();
   });
 
   it('shows the journey start time once in the dashboard header', () => {

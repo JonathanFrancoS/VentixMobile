@@ -46,7 +46,7 @@ export class QuotaFormComponent {
 
   protected totalsForSection(section: QuotaSection): { id: string; label: string }[] {
     if (section.id === 'aguardiente') {
-      return [{ id: 'aguardiente', label: 'Total Aguardientes' }];
+      return [{ id: 'aguardiente', label: 'Aguardiente Antioqueño' }];
     }
 
     if (this.quotaState.hasLegacyCombinedRonQuota()) {

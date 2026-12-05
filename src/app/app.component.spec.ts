@@ -4,6 +4,7 @@ import { By } from '@angular/platform-browser';
 import { provideRouter, Router, RouterLink } from '@angular/router';
 import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
+import { Preferences } from '@capacitor/preferences';
 import { AlertController, MenuController, provideIonicAngular, ToastController } from '@ionic/angular';
 import { afterEach, vi } from 'vitest';
 
@@ -22,16 +23,15 @@ vi.mock('@capacitor/app', () => ({
 class HomeRouteStubComponent {}
 
 describe('AppComponent', () => {
-  let dismissedRole: string;
   let createAlert: ReturnType<typeof vi.fn>;
   let createToast: ReturnType<typeof vi.fn>;
   let closeMenu: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
-    dismissedRole = 'cancel';
+    await Preferences.remove({ key: 'ventix.sales.v1' });
+    await Preferences.remove({ key: 'ventix.observations.v1' });
     const alert = {
       present: vi.fn().mockResolvedValue(undefined),
-      onDidDismiss: vi.fn().mockImplementation(async () => ({ role: dismissedRole })),
     };
     createAlert = vi.fn().mockResolvedValue(alert);
     createToast = vi.fn().mockResolvedValue({ present: vi.fn().mockResolvedValue(undefined) });
@@ -52,8 +52,10 @@ describe('AppComponent', () => {
     }).compileComponents();
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     vi.restoreAllMocks();
+    await Preferences.remove({ key: 'ventix.sales.v1' });
+    await Preferences.remove({ key: 'ventix.observations.v1' });
   });
 
   it('should create the app', () => {
@@ -78,6 +80,8 @@ describe('AppComponent', () => {
     const app = fixture.nativeElement;
     expect(app.querySelector('#labels-list')).toBeNull();
     expect(app.querySelectorAll('#inbox-list ion-item').length).toEqual(6);
+    expect(app.querySelector('.menu-branding img')?.getAttribute('src')).toBe('/assets/splash-branding1.png');
+    expect(app.querySelector('.menu-branding span')?.textContent?.trim()).toBe('v1.0.0');
     const closeShiftButton = app.querySelector('ion-menu > ion-footer ion-button');
     expect(closeShiftButton?.textContent).toContain('Cerrar jornada');
     expect(closeShiftButton?.getAttribute('mode')).toBeNull();
@@ -99,7 +103,6 @@ describe('AppComponent', () => {
   });
 
   it('confirms closing the journey and clears sales, quotas, observations, and journey data', async () => {
-    dismissedRole = 'destructive';
     vi.spyOn(Capacitor, 'getPlatform').mockReturnValue('android');
     const exitApp = vi.spyOn(App, 'exitApp').mockImplementation(async () => undefined);
     const fixture = TestBed.createComponent(AppComponent);
@@ -116,21 +119,27 @@ describe('AppComponent', () => {
     });
 
     const salesState = TestBed.inject(SalesStateService);
-    salesState.adjustQuantity('test-product', 1);
-    salesState.adjustQuantity('test-product', 1);
+    await salesState.initialize();
+    await salesState.adjustQuantity('antioqueno-verde-4', 1);
+    await salesState.adjustQuantity('antioqueno-verde-4', 1);
     const quotaState = TestBed.inject(QuotaStateService);
     await quotaState.initialize();
     await quotaState.configureTotals(25, 10, 0);
     quotaState.setProductQuota('test-product', 10);
     quotaState.setManualTotal('aguardiente', 25);
     const observations = TestBed.inject(ObservationsService);
-    observations.addObservation('Novedad de prueba');
+    await observations.initialize();
+    await observations.addObservation('Novedad de prueba');
     const downloadPdf = vi
       .spyOn(TestBed.inject(ReportPdfService), 'downloadPdf')
       .mockImplementation(async () => undefined);
     fixture.detectChanges();
 
     (fixture.nativeElement.querySelector('.menu-footer ion-button') as HTMLElement).click();
+    await vi.waitFor(() => expect(document.querySelector('.close-journey-confirm')).not.toBeNull());
+    const confirmCloseButton = document.querySelector('.close-journey-confirm') as HTMLElement;
+    expect(confirmCloseButton.textContent).toContain('Cerrar jornada');
+    confirmCloseButton.click();
     await vi.waitFor(() => expect(closeMenu).toHaveBeenCalledOnce());
     fixture.detectChanges();
 
@@ -158,17 +167,30 @@ describe('AppComponent', () => {
       city: '',
     });
     const salesState = TestBed.inject(SalesStateService);
-    salesState.adjustQuantity('test-product', 1);
+    await salesState.initialize();
+    await salesState.adjustQuantity('antioqueno-verde-4', 1);
     const quotaState = TestBed.inject(QuotaStateService);
     await quotaState.initialize();
     await quotaState.configureTotals(25, 10, 0);
     fixture.detectChanges();
 
     (fixture.nativeElement.querySelector('.menu-footer ion-button') as HTMLElement).click();
-    await fixture.whenStable();
+    await vi.waitFor(() => expect(document.querySelector('.close-journey-dialog')).not.toBeNull());
+    const dialog = document.querySelector('.close-journey-dialog') as HTMLElement;
+    expect(dialog.querySelector('h2')?.textContent).toBe('¿Cerrar jornada?');
+    expect(dialog.textContent).toContain('Antes de cerrar, se descargará el PDF de cierre final.');
+    expect(dialog.textContent).toContain('Se eliminarán los siguientes datos:');
+    expect(dialog.textContent).toContain('Ventas y cuotas');
+    expect(dialog.textContent).toContain('Observaciones');
+    expect(dialog.textContent).toContain('Información de la jornada');
+    expect(dialog.querySelector('ion-icon[name="cart-outline"]')).not.toBeNull();
+    expect(dialog.querySelector('ion-icon[name="chatbubble-outline"]')).not.toBeNull();
+    expect(dialog.querySelector('ion-icon[name="server-outline"]')).not.toBeNull();
+    (dialog.querySelector('ion-button:not(.close-journey-confirm)') as HTMLElement).click();
 
+    await vi.waitFor(() => expect(document.querySelector('.close-journey-dialog')).toBeNull());
     expect(journeyData.hasData()).toBe(true);
-    expect(salesState.quantities()).toEqual({ 'test-product': 1 });
+    expect(salesState.quantities()).toEqual({ 'antioqueno-verde-4': 1 });
     expect(closeMenu).not.toHaveBeenCalled();
   });
 
@@ -194,7 +216,6 @@ describe('AppComponent', () => {
   });
 
   it('shows an automatically dismissed toast after closing on iOS', async () => {
-    dismissedRole = 'destructive';
     vi.spyOn(Capacitor, 'getPlatform').mockReturnValue('ios');
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
@@ -213,6 +234,8 @@ describe('AppComponent', () => {
     fixture.detectChanges();
 
     (fixture.nativeElement.querySelector('.menu-footer ion-button') as HTMLElement).click();
+    await vi.waitFor(() => expect(document.querySelector('.close-journey-confirm')).not.toBeNull());
+    (document.querySelector('.close-journey-confirm') as HTMLElement).click();
     await vi.waitFor(() => expect(createToast).toHaveBeenCalledOnce(), { timeout: 2000 });
 
     expect(createToast).toHaveBeenCalledWith({

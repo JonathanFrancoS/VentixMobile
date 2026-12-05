@@ -9,13 +9,12 @@ import {
   IonMenu,
   IonContent,
   IonList,
-  IonListHeader,
-  IonNote,
   IonMenuToggle,
   IonItem,
   IonIcon,
   IonButton,
   IonFooter,
+  IonHeader,
   IonLabel,
   IonRouterOutlet,
   AlertController,
@@ -40,13 +39,16 @@ import {
 } from 'ionicons/icons';
 import { filter, take } from 'rxjs';
 
+import { CloseJourneyConfirmationComponent } from './journey-data/close-journey-confirmation.component';
 import { JourneyDataService } from './journey-data/journey-data.service';
 import { JourneyLifecycleService } from './journey-data/journey-lifecycle.service';
 import { JourneyOnboardingComponent } from './journey-data/journey-onboarding.component';
+import { ObservationsService } from './observations/observations.service';
 import { QuotaOnboardingComponent } from './quotas/quota-onboarding.component';
 import { QuotaStateService } from './quotas/quota-state.service';
 import { CommercialReportService } from './reports/commercial-report.service';
 import { ReportPdfService } from './reports/report-pdf.service';
+import { SalesStateService } from './sales/sales-state.service';
 
 @Component({
   selector: 'app-root',
@@ -60,15 +62,15 @@ import { ReportPdfService } from './reports/report-pdf.service';
     IonMenu,
     IonContent,
     IonList,
-    IonListHeader,
-    IonNote,
     IonMenuToggle,
     IonItem,
     IonIcon,
     IonButton,
     IonFooter,
+    IonHeader,
     IonLabel,
     IonRouterOutlet,
+    CloseJourneyConfirmationComponent,
     JourneyOnboardingComponent,
     QuotaOnboardingComponent,
   ],
@@ -80,6 +82,8 @@ export class AppComponent {
       !this.closingJourney() &&
       this.journeyData.initialized() &&
       this.quotaState.initialized() &&
+      this.salesState.initialized() &&
+      this.observationsService.initialized() &&
       !this.journeyData.hasData(),
   );
   protected readonly showQuotaWizard = computed(
@@ -87,11 +91,14 @@ export class AppComponent {
       !this.closingJourney() &&
       this.journeyData.initialized() &&
       this.quotaState.initialized() &&
+      this.salesState.initialized() &&
+      this.observationsService.initialized() &&
       this.journeyData.hasData() &&
       !this.quotaState.configured(),
   );
   protected readonly journeyLoadError = signal(false);
   protected readonly closingJourney = signal(false);
+  protected readonly closeJourneyConfirmationOpen = signal(false);
   private readonly router = inject(Router);
   private readonly journeyData = inject(JourneyDataService);
   private readonly journeyLifecycle = inject(JourneyLifecycleService);
@@ -99,6 +106,8 @@ export class AppComponent {
   private readonly menuController = inject(MenuController);
   private readonly toastController = inject(ToastController);
   private readonly quotaState = inject(QuotaStateService);
+  private readonly salesState = inject(SalesStateService);
+  private readonly observationsService = inject(ObservationsService);
   private readonly reportService = inject(CommercialReportService);
   private readonly reportPdfService = inject(ReportPdfService);
   private readonly splashStartedAt = Date.now();
@@ -163,35 +172,28 @@ export class AppComponent {
     void this.loadJourneyData();
   }
 
-  protected async closeJourney(): Promise<void> {
+  protected closeJourney(): void {
+    if (!this.closingJourney()) {
+      this.closeJourneyConfirmationOpen.set(true);
+    }
+  }
+
+  protected cancelCloseJourney(): void {
+    this.closeJourneyConfirmationOpen.set(false);
+  }
+
+  protected async confirmCloseJourney(): Promise<void> {
     if (this.closingJourney()) {
       return;
     }
 
+    this.closeJourneyConfirmationOpen.set(false);
     this.closingJourney.set(true);
     let pdfDownloaded = false;
     let journeyClosed = false;
     let closeToastMessage: string | undefined;
     try {
       const platform = Capacitor.getPlatform();
-      const confirmation = await this.alertController.create({
-        header: 'Cerrar jornada',
-        message: `Se descargará el PDF de cierre final y después se borrarán las ventas, cuotas, observaciones y datos de esta jornada. ${
-          platform === 'android'
-            ? 'La aplicación se cerrará al terminar.'
-            : 'En iOS o navegador volverás al inicio; no se permite cerrar la aplicación automáticamente.'
-        } ¿Deseas continuar?`,
-        buttons: [
-          { text: 'Cancelar', role: 'cancel' },
-          { text: 'Descargar PDF y cerrar', role: 'destructive' },
-        ],
-      });
-      await confirmation.present();
-      const { role } = await confirmation.onDidDismiss();
-      if (role !== 'destructive') {
-        return;
-      }
-
       const report = this.reportService.createSnapshot('final');
       const pdf = await this.reportPdfService.createPdf(report);
       await this.reportPdfService.downloadPdf(pdf, this.reportPdfService.filename(report));
@@ -231,9 +233,14 @@ export class AppComponent {
 
   private async loadJourneyData(): Promise<void> {
     try {
-      await Promise.all([this.journeyData.initialize(), this.quotaState.initialize()]);
+      await Promise.all([
+        this.journeyData.initialize(),
+        this.quotaState.initialize(),
+        this.salesState.initialize(),
+        this.observationsService.initialize(),
+      ]);
     } catch (error) {
-      console.error('No se pudieron cargar los datos guardados de la jornada y las cuotas.', error);
+      console.error('No se pudieron cargar los datos guardados de la jornada, las cuotas, las ventas y las observaciones.', error);
       this.journeyLoadError.set(true);
     }
   }

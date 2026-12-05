@@ -213,6 +213,160 @@ ion-action-sheet {
   --box-shadow: var(--app-shadow-overlay);
 }
 
+ion-modal.close-journey-modal {
+  --width: min(760px, calc(100vw - 32px));
+  --height: auto;
+  --max-height: calc(100vh - 24px);
+  --background: #f4f4f4;
+  --border-radius: 20px;
+  --box-shadow: none;
+  --backdrop-background: #000;
+  --backdrop-opacity: 0.4;
+}
+
+ion-modal.close-journey-modal::part(content) {
+  overflow: hidden;
+  border: 1px solid var(--app-color-outline);
+  border-radius: 20px;
+  background: #f4f4f4;
+  box-shadow: var(--app-shadow-overlay);
+}
+
+.close-journey-dialog {
+  display: grid;
+  max-height: calc(100vh - 24px);
+  gap: 0;
+  overflow-y: auto;
+  padding: 14px;
+  color: var(--app-color-ink);
+  font-family: var(--app-font-body);
+}
+
+.close-journey-warning {
+  display: grid;
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 10px;
+  place-items: center;
+  border-radius: 50%;
+  background: #f6e1e1;
+  color: var(--app-color-danger);
+}
+
+.close-journey-warning ion-icon {
+  width: 24px;
+  height: 24px;
+}
+
+.close-journey-warning--info {
+  background: #e8f0fe;
+  color: var(--app-color-electric-blue);
+}
+
+.close-journey-dialog h2 {
+  margin: 0 0 12px;
+  color: var(--app-color-ink);
+  font-size: 19px;
+  font-weight: 700;
+  text-align: center;
+  word-spacing: 0.18em;
+}
+
+.close-journey-intro {
+  margin: 0 4px 12px;
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.close-journey-question {
+  margin: -4px 0 12px;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.close-journey-data {
+  padding: 14px 12px;
+  border-radius: 14px;
+  background: var(--app-color-surface);
+}
+
+.close-journey-data h3 {
+  margin: 0 0 10px;
+  color: var(--app-color-ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.close-journey-data ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.close-journey-data li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 13px;
+}
+
+.close-journey-data li ion-icon {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  color: var(--app-color-muted);
+}
+
+.close-journey-platform-note {
+  margin: 12px 0 2px;
+  color: var(--app-color-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.close-journey-actions {
+  display: grid;
+  gap: 12px;
+  margin-top: 14px;
+  padding-top: 16px;
+  border-top: 1px solid var(--app-color-outline);
+}
+
+.close-journey-actions ion-button {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  text-transform: none;
+}
+
+.close-journey-actions ion-button::part(native) {
+  min-height: 52px;
+  border-radius: 12px;
+}
+
+.close-journey-confirm,
+.close-journey-confirm::part(native) {
+  word-spacing: 0.18em;
+}
+
+.close-journey-confirm--danger {
+  --ion-color-danger: #E5484D;
+}
+
+@media (max-width: 480px) {
+  ion-modal.close-journey-modal {
+    --width: calc(100vw - 24px);
+  }
+
+  .close-journey-dialog {
+    padding: 12px;
+  }
+}
+
 .metric-stat {
   color: var(--app-color-navy);
   font-family: var(--app-font-display);
@@ -395,6 +549,13 @@ app-sales-catalog .sales-summary {
   border: 1px solid var(--app-color-outline);
   border-radius: 12px;
   background: var(--app-color-surface);
+  text-align: center;
+}
+
+app-sales-catalog .sales-persistence-message {
+  margin: 0 0 10px;
+  color: var(--app-color-danger);
+  font-size: 13px;
   text-align: center;
 }
 
@@ -813,34 +974,52 @@ ion-modal.report-preview-modal .physical-total-row {
   font-weight: 700;
 }
 
-app-commercial-report .observation-entry {
+app-commercial-report .observation-entry,
+ion-modal.report-preview-modal .observation-entry {
+  min-width: 0;
+  max-width: 100%;
   padding: 10px 0;
   border-top: 1px solid var(--app-color-outline);
 }
 
 app-commercial-report .observation-entry time,
+ion-modal.report-preview-modal .observation-entry time,
 app-commercial-report .observation-photos figcaption {
   color: var(--app-color-muted);
   font-size: 10px;
 }
 
-app-commercial-report .observation-entry p {
+app-commercial-report .observation-entry p,
+ion-modal.report-preview-modal .observation-entry p {
+  min-width: 0;
+  max-width: 100%;
   margin: 4px 0;
   font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
-app-commercial-report .observation-photos {
+app-commercial-report .observation-photos,
+ion-modal.report-preview-modal .observation-photos {
   display: flex;
+  min-width: 0;
+  max-width: 100%;
   flex-wrap: wrap;
   gap: 8px;
 }
 
-app-commercial-report .observation-photos figure {
+app-commercial-report .observation-photos figure,
+ion-modal.report-preview-modal .observation-photos figure {
+  box-sizing: border-box;
+  flex: 0 0 96px;
   width: 96px;
   margin: 0;
 }
 
-app-commercial-report .observation-photos img {
+app-commercial-report .observation-photos img,
+ion-modal.report-preview-modal .observation-photos img {
+  display: block;
+  max-width: 100%;
   width: 96px;
   height: 72px;
   border-radius: 8px;
@@ -855,7 +1034,13 @@ app-commercial-report .observation-photos figcaption {
 
 app-commercial-report .report-actions {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
+}
+
+app-commercial-report .report-actions ion-button {
+  width: 100%;
+  margin: 0;
 }
 
 ion-modal.report-preview-modal {
@@ -865,13 +1050,63 @@ ion-modal.report-preview-modal {
 }
 
 ion-modal.report-preview-modal::part(content) {
+  position: relative;
   display: flex;
   flex-direction: column;
+}
+
+ion-modal.report-preview-modal .report-preview-confirmation-shade {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+}
+
+ion-modal.report-preview-modal--confirmation-open ion-header,
+ion-modal.report-preview-modal--confirmation-open ion-footer {
+  filter: brightness(0.6);
 }
 
 ion-modal.report-preview-modal ion-toolbar {
   --background: var(--app-color-surface);
   --color: var(--app-color-navy);
+}
+
+ion-modal.report-preview-modal .report-preview-close {
+  width: 40px;
+  height: 40px;
+  margin-inline-end: 4px;
+  --color: var(--app-color-muted);
+  --padding-start: 0;
+  --padding-end: 0;
+  --border-radius: 50%;
+}
+
+ion-modal.report-preview-modal .report-preview-close::part(native) {
+  width: 40px;
+  min-height: 40px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+ion-modal.report-preview-modal .report-preview-close-mark {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--app-color-navy);
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 1;
+  transform: translateY(-3px);
+}
+
+ion-modal.report-preview-modal .report-preview-close:hover .report-preview-close-mark,
+ion-modal.report-preview-modal .report-preview-close:focus-visible .report-preview-close-mark,
+ion-modal.report-preview-modal .report-preview-close.ion-focused .report-preview-close-mark {
+  background: var(--app-color-surface-subtle);
 }
 
 ion-modal.report-preview-modal .report-preview-content {
@@ -893,6 +1128,46 @@ ion-modal.report-preview-modal .report-preview-actions {
   margin: 0 auto;
 }
 
+ion-modal.report-preview-modal .report-action-button {
+  min-height: 76px;
+  --padding-top: 8px;
+  --padding-bottom: 8px;
+}
+
+ion-modal.report-preview-modal .report-action-content {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+ion-modal.report-preview-modal .report-action-content ion-icon {
+  margin: 0;
+  font-size: 22px;
+}
+
+ion-modal.report-preview-modal .report-action-icon-filled {
+  display: none;
+}
+
+ion-modal.report-preview-modal .report-action-button:hover .report-action-icon-outline,
+ion-modal.report-preview-modal .report-action-button:focus-visible .report-action-icon-outline,
+ion-modal.report-preview-modal .report-action-button.ion-focused .report-action-icon-outline,
+ion-modal.report-preview-modal .report-action-button.ion-activated .report-action-icon-outline,
+ion-modal.report-preview-modal .report-action-button:active .report-action-icon-outline {
+  display: none;
+}
+
+ion-modal.report-preview-modal .report-action-button:hover .report-action-icon-filled,
+ion-modal.report-preview-modal .report-action-button:focus-visible .report-action-icon-filled,
+ion-modal.report-preview-modal .report-action-button.ion-focused .report-action-icon-filled,
+ion-modal.report-preview-modal .report-action-button.ion-activated .report-action-icon-filled,
+ion-modal.report-preview-modal .report-action-button:active .report-action-icon-filled {
+  display: inline-block;
+}
+
 ion-modal.report-preview-modal .pdf-paper {
   display: grid;
   gap: 12px;
@@ -904,6 +1179,12 @@ ion-modal.report-preview-modal .pdf-paper {
   background: #ffffff;
   color: #283445;
   box-shadow: var(--app-shadow-card);
+}
+
+ion-modal.report-preview-modal .report-preview-status {
+  color: var(--app-color-muted);
+  font-size: 12px;
+  text-align: center;
 }
 
 ion-modal.report-preview-modal .pdf-paper section {
@@ -1030,24 +1311,6 @@ ion-modal.report-preview-modal td {
 ion-modal.report-preview-modal th {
   color: var(--app-color-navy);
   font-size: 10px;
-}
-
-ion-modal.report-preview-modal .observation-photos {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-ion-modal.report-preview-modal .observation-photos figure {
-  width: 96px;
-  margin: 0;
-}
-
-ion-modal.report-preview-modal .observation-photos img {
-  width: 96px;
-  height: 72px;
-  border-radius: 8px;
-  object-fit: cover;
 }
 
 ion-modal.report-preview-modal .observation-photos figcaption {

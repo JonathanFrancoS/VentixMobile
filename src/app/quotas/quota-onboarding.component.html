@@ -24,12 +24,12 @@
       <form class="quota-setup-form" novalidate (submit)="saveSetup($event)">
         @if (mode() === 'totals') {
           <div class="total-fields">
-            <label for="quota-total-aguardientes">Total Aguardientes</label>
+            <label for="quota-total-aguardientes">Aguardiente Antioqueño</label>
             <input
               id="quota-total-aguardientes"
               type="number"
               inputmode="numeric"
-              min="0"
+              min="1"
               step="1"
               required
               placeholder="Ej. 40"
@@ -41,7 +41,7 @@
               id="quota-total-ron-joven"
               type="number"
               inputmode="numeric"
-              min="0"
+              min="1"
               step="1"
               required
               placeholder="Ej. 15"
@@ -53,7 +53,7 @@
               id="quota-total-ron-especializado"
               type="number"
               inputmode="numeric"
-              min="0"
+              min="1"
               step="1"
               required
               placeholder="Ej. 5"

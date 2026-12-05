@@ -207,19 +207,28 @@
   </section>
 
   <section class="report-actions" aria-label="Exportar informe">
-    <ion-button expand="block" fill="outline" [disabled]="isBusy()" (click)="togglePreview()">
-      <ion-icon slot="start" name="eye-outline"></ion-icon>
-      {{ previewSnapshot() ? 'Cerrar vista previa PDF' : 'Previsualizar cierre final en PDF' }}
+    <ion-button
+      expand="block"
+      fill="outline"
+      [disabled]="isPreparingPreview() && previewSnapshot()?.kind === 'final'"
+      (click)="openFinalPreview()"
+    >
+      Ver informe final
     </ion-button>
-    <ion-button expand="block" [disabled]="isBusy()" (click)="togglePartialPreview()">
-      <ion-icon slot="start" name="eye-outline"></ion-icon>
-      Previsualizar informe parcial PDF
+    <ion-button
+      expand="block"
+      [disabled]="isPreparingPreview() && previewSnapshot()?.kind === 'partial'"
+      (click)="openPartialPreview()"
+    >
+      Ver informe parcial
     </ion-button>
   </section>
 
   @if (previewSnapshot(); as preview) {
     <ion-modal
+      #reportPreviewModal
       class="report-preview-modal"
+      [class.report-preview-modal--confirmation-open]="closeJourneyConfirmationOpen()"
       [isOpen]="true"
       [backdropDismiss]="false"
       aria-labelledby="pdf-preview-title"
@@ -229,11 +238,23 @@
         <ion-header>
           <ion-toolbar>
             <ion-title id="pdf-preview-title">Previsualización del PDF</ion-title>
-            <ion-button slot="end" fill="clear" [disabled]="isBusy()" (click)="closePreview()"> Cerrar </ion-button>
+            <ion-button
+              class="report-preview-close"
+              slot="end"
+              fill="clear"
+              aria-label="Cerrar vista previa"
+              [disabled]="isBusy()"
+              (click)="closePreview()"
+            >
+              <span class="report-preview-close-mark" aria-hidden="true">×</span>
+            </ion-button>
           </ion-toolbar>
         </ion-header>
         <ion-content class="report-preview-content">
           <article class="pdf-paper" [attr.aria-label]="'Contenido del ' + preview.title">
+            @if (isPreparingPreview()) {
+              <p class="report-preview-status" role="status">Preparando el PDF...</p>
+            }
             <div class="pdf-paper-heading">
               <div>
                 <p>Ventix Mobile</p>
@@ -382,15 +403,20 @@
                 <p>Sin observaciones registradas.</p>
               } @else {
                 @for (observation of preview.observations; track observation.id) {
-                  <p>{{ formatDate(observation.createdAt) }} · {{ observation.text }}</p>
-                  <div class="observation-photos">
-                    @for (photo of observation.photos; track photo.id) {
-                      <figure>
-                        <img [src]="photo.dataUrl" [alt]="photo.name" />
-                        <figcaption>{{ photo.name }}</figcaption>
-                      </figure>
+                  <article class="observation-entry">
+                    <time>{{ formatDate(observation.createdAt) }}</time>
+                    <p>{{ observation.text }}</p>
+                    @if (observation.photos.length > 0) {
+                      <div class="observation-photos">
+                        @for (photo of observation.photos; track photo.id) {
+                          <figure>
+                            <img [src]="photo.dataUrl" [alt]="photo.name" />
+                            <figcaption>{{ photo.name }}</figcaption>
+                          </figure>
+                        }
+                      </div>
                     }
-                  </div>
+                  </article>
                 }
               }
             </section>
@@ -402,26 +428,79 @@
         <ion-footer class="report-preview-footer">
           <div class="report-preview-actions">
             @if (preview.kind === 'final') {
-              <ion-button expand="block" fill="outline" [disabled]="isBusy()" (click)="downloadFinalReport()">
-                <ion-icon slot="start" name="download-outline"></ion-icon>
-                Descargar PDF
+              <ion-button
+                class="report-action-button"
+                expand="block"
+                fill="outline"
+                [disabled]="
+                  !previewPdfReady() || (isBusy() && activeDelivery() === 'download')
+                "
+                (click)="downloadFinalReport()"
+              >
+                <span class="report-action-content">
+                  <ion-icon class="report-action-icon-outline" name="download-outline" aria-hidden="true"></ion-icon>
+                  <ion-icon class="report-action-icon-filled" name="download" aria-hidden="true"></ion-icon>
+                  <span>Descargar</span>
+                </span>
               </ion-button>
-              <ion-button expand="block" [disabled]="isBusy()" (click)="shareFinalReport()">
-                <ion-icon slot="start" name="share-outline"></ion-icon>
-                Compartir PDF
+              <ion-button
+                class="report-action-button"
+                expand="block"
+                [disabled]="
+                  !previewPdfReady() || (isBusy() && activeDelivery() === 'share')
+                "
+                (click)="shareFinalReport()"
+              >
+                <span class="report-action-content">
+                  <ion-icon
+                    class="report-action-icon-outline"
+                    name="share-social-outline"
+                    aria-hidden="true"
+                  ></ion-icon>
+                  <ion-icon class="report-action-icon-filled" name="share-social" aria-hidden="true"></ion-icon>
+                  <span>Compartir</span>
+                </span>
               </ion-button>
             } @else {
-              <ion-button expand="block" fill="outline" [disabled]="isBusy()" (click)="downloadPartialReport()">
-                <ion-icon slot="start" name="download-outline"></ion-icon>
-                Descargar PDF parcial
+              <ion-button
+                class="report-action-button"
+                expand="block"
+                fill="outline"
+                [disabled]="
+                  !previewPdfReady() || (isBusy() && activeDelivery() === 'download')
+                "
+                (click)="downloadPartialReport()"
+              >
+                <span class="report-action-content">
+                  <ion-icon class="report-action-icon-outline" name="download-outline" aria-hidden="true"></ion-icon>
+                  <ion-icon class="report-action-icon-filled" name="download" aria-hidden="true"></ion-icon>
+                  <span>Descargar</span>
+                </span>
               </ion-button>
-              <ion-button expand="block" [disabled]="isBusy()" (click)="sharePartialReport()">
-                <ion-icon slot="start" name="share-outline"></ion-icon>
-                Compartir PDF parcial
+              <ion-button
+                class="report-action-button"
+                expand="block"
+                [disabled]="
+                  !previewPdfReady() || (isBusy() && activeDelivery() === 'share')
+                "
+                (click)="sharePartialReport()"
+              >
+                <span class="report-action-content">
+                  <ion-icon
+                    class="report-action-icon-outline"
+                    name="share-social-outline"
+                    aria-hidden="true"
+                  ></ion-icon>
+                  <ion-icon class="report-action-icon-filled" name="share-social" aria-hidden="true"></ion-icon>
+                  <span>Compartir</span>
+                </span>
               </ion-button>
             }
           </div>
         </ion-footer>
+        @if (closeJourneyConfirmationOpen()) {
+          <div class="report-preview-confirmation-shade" aria-hidden="true"></div>
+        }
       </ng-template>
     </ion-modal>
   }
@@ -429,4 +508,17 @@
   @if (errorMessage() && !previewSnapshot()) {
     <p class="report-error" role="alert">{{ errorMessage() }}</p>
   }
+
+  <app-close-journey-confirmation
+    [isOpen]="closeJourneyConfirmationOpen()"
+    title="Cerrar jornada"
+    message="Se descargará el informe de cierre final en PDF y se borrarán las ventas, cuotas, observaciones y datos de esta jornada."
+    question="¿Deseas continuar?"
+    [showDataDetails]="false"
+    tone="info"
+    confirmLabel="Sí"
+    (cancelled)="cancelFinalReportConfirmation()"
+    (confirmed)="confirmFinalReport()"
+    (dismissed)="dismissFinalReportConfirmation()"
+  ></app-close-journey-confirmation>
 </main>

@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { IonCard, IonIcon } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { addOutline, cameraOutline, checkmarkOutline, closeOutline, createOutline, trashOutline } from 'ionicons/icons';
@@ -24,7 +24,9 @@ export class ObservationsComponent {
   readonly pendingPhotos = signal<Record<string, PendingPhoto>>({});
   readonly photoError = signal('');
 
-  constructor(protected readonly observationsService: ObservationsService) {
+  protected readonly observationsService = inject(ObservationsService);
+
+  constructor() {
     addIcons({ addOutline, cameraOutline, checkmarkOutline, closeOutline, createOutline, trashOutline });
   }
 
@@ -37,14 +39,15 @@ export class ObservationsComponent {
     this.newText.set(textarea.value);
   }
 
-  protected saveNewObservation(): void {
+  protected async saveNewObservation(): Promise<void> {
     const text = this.newText().trim();
     if (!text) {
       return;
     }
 
-    this.observationsService.addObservation(text);
-    this.newText.set('');
+    if (await this.persist(this.observationsService.addObservation(text))) {
+      this.newText.set('');
+    }
   }
 
   protected isEditingObservation(id: string): boolean {
@@ -69,22 +72,23 @@ export class ObservationsComponent {
     this.observationDrafts.update((drafts) => ({ ...drafts, [id]: textarea.value }));
   }
 
-  protected saveObservation(id: string): void {
+  protected async saveObservation(id: string): Promise<void> {
     const text = this.observationDraft(id).trim();
     if (!text) {
       return;
     }
 
-    this.observationsService.updateObservation(id, text);
-    this.editingObservations.update((editing) => ({ ...editing, [id]: false }));
+    if (await this.persist(this.observationsService.updateObservation(id, text))) {
+      this.editingObservations.update((editing) => ({ ...editing, [id]: false }));
+    }
   }
 
   protected cancelObservationEdit(id: string): void {
     this.editingObservations.update((editing) => ({ ...editing, [id]: false }));
   }
 
-  protected deleteObservation(id: string): void {
-    this.observationsService.deleteObservation(id);
+  protected async deleteObservation(id: string): Promise<void> {
+    await this.persist(this.observationsService.deleteObservation(id));
   }
 
   protected formatDate(value: string): string {
@@ -126,10 +130,12 @@ export class ObservationsComponent {
     this.photoError.set('');
     try {
       const dataUrl = await this.readPhoto(file);
-      this.observationsService.addPhoto(observationId, file.name, dataUrl);
+      await this.observationsService.addPhoto(observationId, file.name, dataUrl);
     } catch (error) {
       console.error('No se pudo cargar la fotografía de evidencia.', error);
-      this.photoError.set('No se pudo cargar la fotografía. Inténtalo nuevamente.');
+      if (!this.observationsService.persistenceError()) {
+        this.photoError.set('No se pudo cargar la fotografía. Inténtalo nuevamente.');
+      }
     } finally {
       input.value = '';
     }
@@ -155,25 +161,41 @@ export class ObservationsComponent {
     }
   }
 
-  protected savePhotoReplacement(observationId: string, photoId: string): void {
+  protected async savePhotoReplacement(observationId: string, photoId: string): Promise<void> {
     const key = this.photoKey(observationId, photoId);
     const replacement = this.pendingPhotos()[key];
     if (!replacement) {
       return;
     }
 
-    this.observationsService.replacePhoto(observationId, photoId, replacement.name, replacement.dataUrl);
-    this.clearPhotoEdit(key);
+    if (
+      await this.persist(
+        this.observationsService.replacePhoto(observationId, photoId, replacement.name, replacement.dataUrl),
+      )
+    ) {
+      this.clearPhotoEdit(key);
+    }
   }
 
   protected cancelPhotoEdit(key: string): void {
     this.clearPhotoEdit(key);
   }
 
-  protected deletePhoto(observationId: string, photoId: string): void {
+  protected async deletePhoto(observationId: string, photoId: string): Promise<void> {
     const key = this.photoKey(observationId, photoId);
-    this.observationsService.deletePhoto(observationId, photoId);
-    this.clearPhotoEdit(key);
+    if (await this.persist(this.observationsService.deletePhoto(observationId, photoId))) {
+      this.clearPhotoEdit(key);
+    }
+  }
+
+  private async persist(operation: Promise<void>): Promise<boolean> {
+    try {
+      await operation;
+      this.photoError.set('');
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   private fileInput(event: Event): HTMLInputElement {
@@ -206,7 +228,7 @@ export class ObservationsComponent {
   private clearPhotoEdit(key: string): void {
     this.editingPhotos.update((editing) => ({ ...editing, [key]: false }));
     this.pendingPhotos.update((photos) => {
-      const { [key]: removed, ...remaining } = photos;
+      const { [key]: _removed, ...remaining } = photos;
       return remaining;
     });
   }

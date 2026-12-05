@@ -1,6 +1,22 @@
 ion-tab-bar {
-  --background: var(--app-color-surface);
+  --background: linear-gradient(
+    to bottom,
+    var(--app-color-surface) 0,
+    var(--app-color-surface) 56px,
+    var(--app-color-navy) 56px,
+    var(--app-color-navy) 100%
+  );
   --border: 1px solid var(--app-color-outline);
+}
+
+:host-context(html.ios) ion-tab-bar {
+  --background: linear-gradient(
+    to bottom,
+    var(--app-color-surface) 0,
+    var(--app-color-surface) 50px,
+    var(--app-color-navy) 50px,
+    var(--app-color-navy) 100%
+  );
 }
 
 ion-tab-button {
