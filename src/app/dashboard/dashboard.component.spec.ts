@@ -56,20 +56,24 @@ describe('DashboardComponent', () => {
   });
 
   it('greets the advisor and provides navigation to sales and the preliminary report', () => {
-    journeyData.setField('advisorName', 'Jonathan Pérez');
-    journeyData.setField('salesPointName', 'Tienda Central');
+    journeyData.setField('advisorName', 'JONATHAN FRANCO SANTANA');
+    journeyData.setField('salesPointName', 'TIENDA CENTRAL');
     journeyData.setField('advisorCode', 'A-123');
     fixture.detectChanges();
 
     const app = fixture.nativeElement as HTMLElement;
     expect(app.querySelector('h1')?.textContent).toContain('¡Hola, Jonathan! 👋');
+    expect(journeyData.values().advisorName).toBe('Jonathan Franco Santana');
+    expect(journeyData.values().salesPointName).toBe('Tienda Central');
     expect(app.textContent).toContain('Punto de venta: Tienda Central');
     expect(app.textContent).toContain('A-123');
     const greeting = app.querySelector('.dashboard-header h1');
     expect(greeting?.parentElement?.classList.contains('dashboard-greeting-row')).toBe(true);
     expect(greeting?.parentElement?.querySelector('.refresh-button')).not.toBeNull();
     expect(greeting?.parentElement?.nextElementSibling?.classList.contains('advisor-code')).toBe(true);
-    expect(greeting?.parentElement?.nextElementSibling?.nextElementSibling?.classList.contains('sales-point')).toBe(true);
+    expect(greeting?.parentElement?.nextElementSibling?.nextElementSibling?.classList.contains('sales-point')).toBe(
+      true,
+    );
     const destinations = fixture.debugElement
       .queryAll(By.directive(RouterLink))
       .map((element) => element.injector.get(RouterLink).href);

@@ -4,6 +4,8 @@ import { Directory, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import type { jsPDF } from 'jspdf';
 
+import { formatJourneyDateTime } from '../journey-data/journey-data.service';
+
 import type { CommercialReportSnapshot } from './commercial-report.service';
 
 const margin = 14;
@@ -13,12 +15,45 @@ function formattedNumber(value: number, maximumFractionDigits = 2): string {
   return new Intl.NumberFormat('es-CO', { maximumFractionDigits }).format(value);
 }
 
-function formattedDate(value: string): string {
-  return new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
+function formattedDate(value: string, format: CommercialReportSnapshot['dateTimeFormat']): string {
+  return formatJourneyDateTime(new Date(value), format);
 }
 
-function formattedShortDate(value: string): string {
-  return new Intl.DateTimeFormat('es-CO', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(value));
+function normalizePhotoOrientation(dataUrl: string): Promise<string> {
+  if (!/^data:image\/jpe?g;/i.test(dataUrl)) {
+    return Promise.resolve(dataUrl);
+  }
+
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => {
+      if (image.naturalWidth === 0 || image.naturalHeight === 0) {
+        reject(new Error('No se pudo determinar la orientación de la fotografía.'));
+        return;
+      }
+
+      const canvas = document.createElement('canvas');
+      canvas.width = image.naturalWidth;
+      canvas.height = image.naturalHeight;
+      const context = canvas.getContext('2d');
+      if (!context) {
+        reject(new Error('No se pudo preparar la fotografía para el informe.'));
+        return;
+      }
+
+      try {
+        context.drawImage(image, 0, 0);
+        resolve(canvas.toDataURL('image/jpeg', 0.92));
+      } catch (error) {
+        reject(error);
+      } finally {
+        canvas.width = 0;
+        canvas.height = 0;
+      }
+    };
+    image.onerror = () => reject(new Error('No se pudo cargar la fotografía para el informe.'));
+    image.src = dataUrl;
+  });
 }
 
 @Injectable({ providedIn: 'root' })
@@ -31,6 +66,7 @@ export class ReportPdfService {
 
   async createPdf(report: CommercialReportSnapshot): Promise<jsPDF> {
     const { jsPDF } = await import('jspdf');
+    const logo = await this.loadBrandingLogo();
     const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
     const pageWidth = pdf.internal.pageSize.getWidth();
     const contentWidth = pageWidth - margin * 2;
@@ -43,26 +79,71 @@ export class ReportPdfService {
       }
     };
 
-    const sectionHeading = (title: string): void => {
-      ensureSpace(12);
+    const drawTextLines = (
+      lines: string[],
+      x: number,
+      fontSize: number,
+      lineHeight: number,
+      color: readonly [number, number, number],
+      continuationTitle?: string,
+    ): void => {
+      let firstLine = 0;
+      while (firstLine < lines.length) {
+        const availableLines = Math.floor((pageBottom - y - 2) / lineHeight);
+        if (availableLines <= 0) {
+          pdf.addPage();
+          y = 16;
+          if (continuationTitle) {
+            sectionHeading(`${continuationTitle} (continuación)`);
+          }
+          continue;
+        }
+
+        const pageLines = lines.slice(firstLine, firstLine + availableLines);
+        pdf.setFont('helvetica', 'normal');
+        pdf.setFontSize(fontSize);
+        pdf.setTextColor(...color);
+        pdf.text(pageLines, x, y);
+        y += pageLines.length * lineHeight;
+        firstLine += pageLines.length;
+        if (firstLine < lines.length) {
+          pdf.addPage();
+          y = 16;
+          if (continuationTitle) {
+            sectionHeading(`${continuationTitle} (continuación)`);
+          }
+        }
+      }
+    };
+
+    const sectionHeading = (title: string, minimumSpace = 20): void => {
+      ensureSpace(minimumSpace);
       pdf.setFont('helvetica', 'bold');
       pdf.setFontSize(11);
       pdf.setTextColor(17, 47, 86);
       pdf.text(title, margin, y);
       y += 6;
       pdf.setDrawColor(214, 223, 235);
+      pdf.setLineWidth(0.3);
       pdf.line(margin, y, pageWidth - margin, y);
-      y += 4;
+      y += 7;
     };
 
-    const paragraph = (value: string, fontSize = 9): void => {
+    const ensureObservationSpace = (height: number): void => {
+      if (y + height > pageBottom) {
+        pdf.addPage();
+        y = 16;
+        sectionHeading('Observaciones y evidencias (continuación)');
+      }
+    };
+
+    const paragraph = (value: string, fontSize = 9, continuationTitle?: string): void => {
       pdf.setFont('helvetica', 'normal');
       pdf.setFontSize(fontSize);
       pdf.setTextColor(40, 52, 69);
       const lines = pdf.splitTextToSize(value, contentWidth);
-      ensureSpace(lines.length * 4.5 + 2);
-      pdf.text(lines, margin, y);
-      y += lines.length * 4.5 + 2;
+      drawTextLines(lines, margin, fontSize, 4.5, [40, 52, 69], continuationTitle);
+      y += 2;
     };
 
     const keyValue = (label: string, value: string): void => {
@@ -77,8 +158,14 @@ export class ReportPdfService {
     pdf.text(report.title, margin, 13);
     pdf.setFont('helvetica', 'normal');
     pdf.setFontSize(9);
+    const generatedAt = formattedDate(report.generatedAt, report.dateTimeFormat);
+    const dateCenterX = pageWidth - margin - pdf.getTextWidth(generatedAt) / 2;
+    const logoProperties = pdf.getImageProperties(logo);
+    const logoWidth = 40;
+    const logoHeight = logoWidth * (logoProperties.height / logoProperties.width);
+    pdf.addImage(logo, 'PNG', dateCenterX - logoWidth / 2, 4, logoWidth, logoHeight);
     pdf.text('Ventix Mobile · Informe comercial ejecutivo', margin, 21);
-    pdf.text(formattedDate(report.generatedAt), pageWidth - margin, 21, { align: 'right' });
+    pdf.text(generatedAt, pageWidth - margin, 21, { align: 'right' });
     y = 38;
 
     sectionHeading('Datos de la jornada');
@@ -93,7 +180,7 @@ export class ReportPdfService {
     }
     keyValue('Inicio de jornada', report.journey.startedAt);
     if (report.finishedAt) {
-      keyValue('Finalización de jornada', formattedDate(report.finishedAt));
+      keyValue('Finalización de jornada', formattedDate(report.finishedAt, report.dateTimeFormat));
     }
     y += 2;
 
@@ -202,21 +289,68 @@ export class ReportPdfService {
     y += 8;
     y += 3;
 
-    sectionHeading('Observaciones y evidencias');
+    const firstObservationHasPhoto = report.observations[0]?.photos.length;
+    sectionHeading('Observaciones y evidencias', firstObservationHasPhoto ? 52 : 20);
     if (report.observations.length === 0) {
       paragraph('No se registraron observaciones para esta jornada.');
     } else {
       for (const observation of report.observations) {
-        paragraph(`${formattedShortDate(observation.createdAt)} · ${observation.text}`, 8);
-        for (const photo of observation.photos) {
-          const properties = pdf.getImageProperties(photo.dataUrl);
-          const imageWidth = Math.min(42, properties.width);
-          const imageHeight = Math.min(32, imageWidth * (properties.height / properties.width));
-          ensureSpace(imageHeight + 9);
-          pdf.addImage(photo.dataUrl, margin, y, imageWidth, imageHeight);
+        const observationDetails = `${formattedDate(observation.createdAt, report.dateTimeFormat)} · ${observation.text}`;
+        if (observation.photos.length === 0) {
+          paragraph(observationDetails, 8, 'Observaciones y evidencias');
+          continue;
+        }
+
+        for (const [photoIndex, photo] of observation.photos.entries()) {
+          const photoData = await normalizePhotoOrientation(photo.dataUrl);
+          const properties = pdf.getImageProperties(photoData);
+          const scale = Math.min(42 / properties.width, 32 / properties.height);
+          const imageWidth = properties.width * scale;
+          const imageHeight = properties.height * scale;
+          const detailsX = margin + imageWidth + 4;
+          const detailsWidth = pageWidth - margin - detailsX;
+          const filenameLines = pdf.splitTextToSize(photo.name, detailsWidth);
+          const observationLines = photoIndex === 0 ? pdf.splitTextToSize(observationDetails, detailsWidth) : [];
+          const filenameHeight = filenameLines.length * 3.5;
+          const observationStartOffset = 7 + filenameHeight;
+          const minimumTextHeight = observationStartOffset + (observationLines.length > 0 ? 4 : 0);
+          ensureObservationSpace(Math.max(imageHeight, 5 + filenameHeight, minimumTextHeight) + 4);
+
+          const imageTop = y;
+          pdf.addImage(photoData, margin, y, imageWidth, imageHeight);
+          pdf.setFont('helvetica', 'normal');
           pdf.setFontSize(7);
-          pdf.text(pdf.splitTextToSize(photo.name, 95), margin + imageWidth + 4, y + 5);
-          y += imageHeight + 4;
+          pdf.setTextColor(100, 110, 124);
+          pdf.text(filenameLines, detailsX, y + 5);
+          if (observationLines.length > 0) {
+            const observationTop = imageTop + observationStartOffset;
+            const availableLines = Math.max(0, Math.floor((pageBottom - observationTop - 2) / 4));
+            const visibleLines = observationLines.slice(0, availableLines);
+            if (visibleLines.length > 0) {
+              pdf.setFontSize(8);
+              pdf.setTextColor(40, 52, 69);
+              pdf.text(visibleLines, detailsX, observationTop);
+            }
+
+            if (visibleLines.length < observationLines.length) {
+              pdf.addPage();
+              y = 16;
+              sectionHeading('Observaciones y evidencias (continuación)');
+              drawTextLines(
+                observationLines.slice(visibleLines.length),
+                detailsX,
+                8,
+                4,
+                [40, 52, 69],
+                'Observaciones y evidencias',
+              );
+              y += 2;
+            } else {
+              y = Math.max(imageTop + imageHeight, observationTop + visibleLines.length * 4) + 4;
+            }
+          } else {
+            y = Math.max(imageTop + imageHeight, imageTop + 5 + filenameHeight) + 4;
+          }
         }
       }
     }
@@ -233,28 +367,37 @@ export class ReportPdfService {
     return pdf;
   }
 
+  private async loadBrandingLogo(): Promise<Uint8Array> {
+    const response = await fetch('/assets/splash-branding1.png');
+    if (!response.ok) {
+      throw new Error('No se pudo cargar el logo de Ventix Mobile para el informe.');
+    }
+    return new Uint8Array(await response.arrayBuffer());
+  }
+
   private drawBalanceRing(pdf: jsPDF, report: CommercialReportSnapshot, top: number): number {
     const centerX = margin + 18;
     const centerY = top + 13;
     const radius = 11;
     const percentage = report.totalPercentage ?? 0;
-    const progress = Math.max(0, Math.min(percentage, 100)) / 100;
-    const segmentCount = Math.ceil(72 * progress);
+    const progress = Math.max(0, Math.min(Math.round(percentage), 100)) / 100;
+    const ringColor = report.totalQuota === 0 ? '#64748b' : Math.round(percentage) < 90 ? '#dc2626' : '#059669';
+    const context = pdf.context2d;
 
-    pdf.setLineWidth(4);
-    pdf.setDrawColor(220, 228, 237);
-    pdf.circle(centerX, centerY, radius, 'S');
-    pdf.setDrawColor(percentage >= 90 ? 22 : 190, percentage >= 90 ? 130 : 55, percentage >= 90 ? 80 : 55);
-    for (let index = 0; index < segmentCount; index += 1) {
-      const startAngle = -Math.PI / 2 + (Math.PI * 2 * index) / 72;
-      const endAngle = -Math.PI / 2 + (Math.PI * 2 * Math.min(index + 1, 72 * progress)) / 72;
-      pdf.line(
-        centerX + radius * Math.cos(startAngle),
-        centerY + radius * Math.sin(startAngle),
-        centerX + radius * Math.cos(endAngle),
-        centerY + radius * Math.sin(endAngle),
-      );
+    context.save();
+    context.lineWidth = 2.4;
+    context.lineCap = 'butt';
+    context.strokeStyle = '#e2e8f0';
+    context.beginPath();
+    context.arc(centerX, centerY, radius, 0, Math.PI * 2, false);
+    context.stroke();
+    if (progress > 0) {
+      context.strokeStyle = ringColor;
+      context.beginPath();
+      context.arc(centerX, centerY, radius, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress, false);
+      context.stroke();
     }
+    context.restore();
 
     pdf.setFont('helvetica', 'bold');
     pdf.setFontSize(8);

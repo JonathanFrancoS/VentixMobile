@@ -7,6 +7,41 @@ export type JourneyDataValues = Record<JourneyDataField, string>;
 
 export type JourneyDateTimeFormat = 'long' | 'military';
 
+export function normalizeTitleCase(value: string): string {
+  return value
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toLocaleLowerCase('es-CO')
+    .replace(/(^|[\s'-])(\p{L})/gu, (_match, separator: string, letter: string) => {
+      return `${separator}${letter.toLocaleUpperCase('es-CO')}`;
+    });
+}
+
+export function formatJourneyDateTime(value: Date | number, format: JourneyDateTimeFormat): string {
+  const date = value instanceof Date ? value : new Date(value);
+  if (format === 'long') {
+    const month = new Intl.DateTimeFormat('es-CO', { month: 'long' }).format(date);
+    const time = new Intl.DateTimeFormat('es-CO', {
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+    })
+      .format(date)
+      .replace(/([ap])\.\s*m\./, '$1.m');
+    return `${date.getDate()} de ${month} del ${date.getFullYear()} - hora ${time}`;
+  }
+
+  const day = String(date.getDate()).padStart(2, '0');
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const year = date.getFullYear();
+  const time = new Intl.DateTimeFormat('es-CO', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(date);
+  return `${day}/${month}/${year} - ${time} Hrs`;
+}
+
 type PersistedJourney = {
   version: 1;
   values: JourneyDataValues;
@@ -48,30 +83,7 @@ export class JourneyDataService {
   private initializationPromise: Promise<void> | undefined;
   private pendingWrite: Promise<void> = Promise.resolve();
 
-  readonly startDateTime = computed(() => {
-    const date = new Date(this.journeyStartedAt());
-    if (this.dateTimeFormat() === 'long') {
-      const month = new Intl.DateTimeFormat('es-CO', { month: 'long' }).format(date);
-      const time = new Intl.DateTimeFormat('es-CO', {
-        hour: 'numeric',
-        minute: '2-digit',
-        hour12: true,
-      })
-        .format(date)
-        .replace(/([ap])\.\s*m\./, '$1.m');
-      return `${date.getDate()} de ${month} del ${date.getFullYear()} - hora ${time}`;
-    }
-
-    const day = String(date.getDate()).padStart(2, '0');
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const year = date.getFullYear();
-    const time = new Intl.DateTimeFormat('es-CO', {
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23',
-    }).format(date);
-    return `${day}/${month}/${year} - ${time} Hrs`;
-  });
+  readonly startDateTime = computed(() => formatJourneyDateTime(this.journeyStartedAt(), this.dateTimeFormat()));
 
   initialize(): Promise<void> {
     if (!this.initializationPromise) {
@@ -85,11 +97,11 @@ export class JourneyDataService {
 
   async startJourney(values: JourneyDataValues): Promise<void> {
     const normalizedValues: JourneyDataValues = {
-      advisorName: values.advisorName.trim(),
+      advisorName: normalizeTitleCase(values.advisorName),
       advisorCode: values.advisorCode.trim(),
-      salesPointName: values.salesPointName.trim(),
+      salesPointName: normalizeTitleCase(values.salesPointName),
       salesPointCode: values.salesPointCode.trim(),
-      city: values.city.trim(),
+      city: normalizeTitleCase(values.city),
     };
     const startedAt = this.journeyStartedAt();
 
@@ -126,7 +138,11 @@ export class JourneyDataService {
 
   setField(field: JourneyDataField, value: string): Promise<boolean> {
     const currentValues = this.values();
-    const updatedValues = { ...currentValues, [field]: value };
+    const updatedValues = {
+      ...currentValues,
+      [field]:
+        field === 'advisorName' || field === 'salesPointName' || field === 'city' ? normalizeTitleCase(value) : value,
+    };
     const startsNewJourney = this.hasData() && !hasJourneyData(updatedValues);
     const startedAt = startsNewJourney ? Date.now() : this.journeyStartedAt();
 
@@ -164,10 +180,12 @@ export class JourneyDataService {
       throw new Error('Los datos guardados de la jornada no tienen un formato válido.');
     }
 
+    if (!isRecord(parsed) || parsed['version'] !== 1 || !isJourneyDataValues(parsed['values'])) {
+      throw new Error('Los datos guardados de la jornada están incompletos o dañados.');
+    }
+
+    const values = parsed['values'];
     if (
-      !isRecord(parsed) ||
-      parsed['version'] !== 1 ||
-      !isJourneyDataValues(parsed['values']) ||
       typeof parsed['startedAt'] !== 'number' ||
       !Number.isFinite(parsed['startedAt']) ||
       (parsed['dateTimeFormat'] !== 'long' && parsed['dateTimeFormat'] !== 'military')
@@ -177,7 +195,12 @@ export class JourneyDataService {
 
     return {
       version: 1,
-      values: parsed['values'],
+      values: {
+        ...values,
+        advisorName: normalizeTitleCase(values.advisorName),
+        salesPointName: normalizeTitleCase(values.salesPointName),
+        city: normalizeTitleCase(values.city),
+      },
       startedAt: parsed['startedAt'],
       dateTimeFormat: parsed['dateTimeFormat'],
     };

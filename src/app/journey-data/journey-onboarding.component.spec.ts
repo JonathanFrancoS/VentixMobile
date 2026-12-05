@@ -28,9 +28,9 @@ describe('JourneyOnboardingComponent', () => {
   it('collects required journey fields and allows the point-of-sale code and city to be skipped', async () => {
     const app = fixture.nativeElement as HTMLElement;
     const requiredFields = [
-      { label: 'Nombre del asesor', value: 'Brian Tracy' },
+      { label: 'Nombre del asesor', value: 'JONATHAN FRANCO SANTANA' },
       { label: 'Código del asesor', value: 'AS-12' },
-      { label: 'Nombre del punto de venta', value: 'Tienda Central' },
+      { label: 'Nombre del punto de venta', value: 'TIENDA CENTRAL' },
     ];
 
     for (const field of requiredFields) {
@@ -50,13 +50,17 @@ describe('JourneyOnboardingComponent', () => {
     expect(app.querySelector('label')?.textContent).toContain('Ciudad');
     (app.querySelector('.onboarding-next') as HTMLElement).click();
     const expectedValues = {
-      advisorName: 'Brian Tracy',
+      advisorName: 'Jonathan Franco Santana',
       advisorCode: 'AS-12',
       salesPointName: 'Tienda Central',
       salesPointCode: '',
       city: '',
     };
     await vi.waitFor(() => expect(journeyData.values()).toEqual(expectedValues));
+    const stored = await Preferences.get({ key: 'ventix.journey.v1' });
+    expect(stored.value).not.toBeNull();
+    expect(JSON.parse(stored.value ?? '').values.advisorName).toBe('Jonathan Franco Santana');
+    expect(JSON.parse(stored.value ?? '').values.salesPointName).toBe('Tienda Central');
   });
 
   it('requires each non-optional value before continuing', () => {

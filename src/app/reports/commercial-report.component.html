@@ -189,7 +189,7 @@
     } @else {
       @for (observation of report().observations; track observation.id) {
         <article class="observation-entry">
-          <time>{{ formatDate(observation.createdAt) }}</time>
+          <time>{{ formatDate(observation.createdAt, report().dateTimeFormat) }}</time>
           <p>{{ observation.text }}</p>
           @if (observation.photos.length > 0) {
             <div class="observation-photos">
@@ -260,7 +260,7 @@
                 <p>Ventix Mobile</p>
                 <h3>{{ preview.title }}</h3>
               </div>
-              <time>{{ formatDate(preview.generatedAt) }}</time>
+              <time>{{ formatDate(preview.generatedAt, preview.dateTimeFormat) }}</time>
             </div>
 
             <section>
@@ -297,7 +297,7 @@
                 @if (preview.finishedAt) {
                   <div>
                     <dt>Finalización de jornada</dt>
-                    <dd>{{ formatDate(preview.finishedAt) }}</dd>
+                    <dd>{{ formatDate(preview.finishedAt, preview.dateTimeFormat) }}</dd>
                   </div>
                 }
               </dl>
@@ -404,7 +404,7 @@
               } @else {
                 @for (observation of preview.observations; track observation.id) {
                   <article class="observation-entry">
-                    <time>{{ formatDate(observation.createdAt) }}</time>
+                    <time>{{ formatDate(observation.createdAt, preview.dateTimeFormat) }}</time>
                     <p>{{ observation.text }}</p>
                     @if (observation.photos.length > 0) {
                       <div class="observation-photos">
@@ -432,9 +432,7 @@
                 class="report-action-button"
                 expand="block"
                 fill="outline"
-                [disabled]="
-                  !previewPdfReady() || (isBusy() && activeDelivery() === 'download')
-                "
+                [disabled]="!previewPdfReady() || (isBusy() && activeDelivery() === 'download')"
                 (click)="downloadFinalReport()"
               >
                 <span class="report-action-content">
@@ -446,9 +444,7 @@
               <ion-button
                 class="report-action-button"
                 expand="block"
-                [disabled]="
-                  !previewPdfReady() || (isBusy() && activeDelivery() === 'share')
-                "
+                [disabled]="!previewPdfReady() || (isBusy() && activeDelivery() === 'share')"
                 (click)="shareFinalReport()"
               >
                 <span class="report-action-content">
@@ -466,9 +462,7 @@
                 class="report-action-button"
                 expand="block"
                 fill="outline"
-                [disabled]="
-                  !previewPdfReady() || (isBusy() && activeDelivery() === 'download')
-                "
+                [disabled]="!previewPdfReady() || (isBusy() && activeDelivery() === 'download')"
                 (click)="downloadPartialReport()"
               >
                 <span class="report-action-content">
@@ -480,9 +474,7 @@
               <ion-button
                 class="report-action-button"
                 expand="block"
-                [disabled]="
-                  !previewPdfReady() || (isBusy() && activeDelivery() === 'share')
-                "
+                [disabled]="!previewPdfReady() || (isBusy() && activeDelivery() === 'share')"
                 (click)="sharePartialReport()"
               >
                 <span class="report-action-content">

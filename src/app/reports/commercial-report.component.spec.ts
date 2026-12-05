@@ -22,6 +22,7 @@ describe('CommercialReportComponent', () => {
       title: kind === 'final' ? 'CIERRE FINAL' : 'INFORME PARCIAL',
       generatedAt: '2026-12-05T16:00:00.000Z',
       finishedAt: kind === 'final' ? '2026-12-05T16:00:00.000Z' : null,
+      dateTimeFormat: 'military',
       journey: {
         advisorName: '',
         advisorCode: '',

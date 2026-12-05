@@ -36,6 +36,7 @@ describe('CommercialReportService', () => {
       salesPointCode: 'PV-8',
       city: 'Medellín',
     });
+    await journey.setDateTimeFormat('long');
     await quotas.configureProducts({
       'antioqueno-verde-4': 1,
       'ron-dorado-1': 1,
@@ -51,11 +52,13 @@ describe('CommercialReportService', () => {
     const snapshot = reportService.createSnapshot('partial');
     expect(snapshot.title).toBe('INFORME PARCIAL');
     expect(snapshot.finishedAt).toBeNull();
+    expect(snapshot.dateTimeFormat).toBe('long');
     expect(snapshot.journey).toMatchObject({
       advisorName: 'Brian Tracy',
       advisorCode: 'AS-12',
       salesPointName: 'Tienda Central',
       city: 'Medellín',
+      startedAt: journey.startDateTime(),
     });
     expect(snapshot.totalQuota).toBe(3);
     expect(snapshot.totalPhysicalUnits).toBe(5);

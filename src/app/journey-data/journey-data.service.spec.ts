@@ -73,4 +73,24 @@ describe('JourneyDataService persistence', () => {
 
     expect(restartedJourney.startDateTime()).toBe(newJourneyStart);
   });
+
+  it('normalizes advisor, sales point, and city names while keeping empty optional fields empty', async () => {
+    const journey = new JourneyDataService();
+    await journey.initialize();
+    await journey.startJourney({
+      ...completedValues,
+      advisorName: 'JONATHAN FRANCO SANTANA',
+      salesPointName: 'TIENDA CENTRAL',
+      city: 'MEDELLÍN',
+    });
+
+    expect(journey.values()).toMatchObject({
+      advisorName: 'Jonathan Franco Santana',
+      salesPointName: 'Tienda Central',
+      city: 'Medellín',
+    });
+
+    await journey.setField('city', '');
+    expect(journey.values().city).toBe('');
+  });
 });

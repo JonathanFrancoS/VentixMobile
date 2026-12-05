@@ -25,6 +25,7 @@ import {
 import type { jsPDF } from 'jspdf';
 
 import { CloseJourneyConfirmationComponent } from '../journey-data/close-journey-confirmation.component';
+import { formatJourneyDateTime, type JourneyDateTimeFormat } from '../journey-data/journey-data.service';
 import { JourneyLifecycleService } from '../journey-data/journey-lifecycle.service';
 
 import {
@@ -91,8 +92,8 @@ export class CommercialReportComponent {
     return value === null ? '—' : `${this.formatNumber(value)}%`;
   }
 
-  protected formatDate(value: string): string {
-    return new Intl.DateTimeFormat('es-CO', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(value));
+  protected formatDate(value: string, format: JourneyDateTimeFormat): string {
+    return formatJourneyDateTime(new Date(value), format);
   }
 
   protected progress(value: number | null): number {
@@ -162,9 +163,7 @@ export class CommercialReportComponent {
     } catch (error) {
       console.error(`No se pudo crear la vista previa del informe ${snapshot.kind}.`, error);
       if (generation === this.previewGeneration && this.previewSnapshot() === snapshot) {
-        this.errorMessage.set(
-          'No se pudo preparar el PDF. Revisa las fotografías adjuntas e inténtalo nuevamente.',
-        );
+        this.errorMessage.set('No se pudo preparar el PDF. Revisa las fotografías adjuntas e inténtalo nuevamente.');
       }
     } finally {
       if (generation === this.previewGeneration) {
@@ -222,9 +221,11 @@ export class CommercialReportComponent {
       }
     } catch (error) {
       console.error(`No se pudo ${delivery === 'download' ? 'descargar' : 'compartir'} el informe parcial.`, error);
-      this.errorMessage.set(reportDelivered
-        ? 'El PDF parcial se entregó, pero no se pudo cerrar la vista previa o volver a Inicio. La jornada sigue activa.'
-        : `No se pudo ${delivery === 'download' ? 'descargar' : 'compartir'} el PDF parcial. La jornada sigue activa; inténtalo nuevamente.`);
+      this.errorMessage.set(
+        reportDelivered
+          ? 'El PDF parcial se entregó, pero no se pudo cerrar la vista previa o volver a Inicio. La jornada sigue activa.'
+          : `No se pudo ${delivery === 'download' ? 'descargar' : 'compartir'} el PDF parcial. La jornada sigue activa; inténtalo nuevamente.`,
+      );
     } finally {
       this.isBusy.set(false);
       this.activeDelivery.set(null);

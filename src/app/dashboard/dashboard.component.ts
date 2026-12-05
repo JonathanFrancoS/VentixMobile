@@ -12,7 +12,7 @@ import {
   trendingUpOutline,
 } from 'ionicons/icons';
 
-import { JourneyDataService } from '../journey-data/journey-data.service';
+import { JourneyDataService, normalizeTitleCase } from '../journey-data/journey-data.service';
 import { QuotaStateService } from '../quotas/quota-state.service';
 import { salesFamilies } from '../sales/sales-catalog.data';
 import { SalesStateService } from '../sales/sales-state.service';
@@ -160,7 +160,7 @@ export class DashboardComponent {
   }
 
   protected greeting(): string {
-    const fullName = this.journeyData.values().advisorName.trim();
+    const fullName = normalizeTitleCase(this.journeyData.values().advisorName);
     const firstName = fullName.split(/\s+/)[0];
     return firstName ? `¡Hola, ${firstName}! 👋` : '¡Hola! 👋';
   }

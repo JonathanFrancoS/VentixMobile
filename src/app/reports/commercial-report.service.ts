@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 
-import { JourneyDataService } from '../journey-data/journey-data.service';
+import { JourneyDataService, type JourneyDateTimeFormat } from '../journey-data/journey-data.service';
 import { ObservationsService } from '../observations/observations.service';
 import { QuotaStateService } from '../quotas/quota-state.service';
 import { salesFamilies } from '../sales/sales-catalog.data';
@@ -32,6 +32,7 @@ export type CommercialReportSnapshot = {
   title: string;
   generatedAt: string;
   finishedAt: string | null;
+  dateTimeFormat: JourneyDateTimeFormat;
   journey: {
     advisorName: string;
     advisorCode: string;
@@ -149,6 +150,7 @@ export class CommercialReportService {
       title: kind === 'final' ? 'CIERRE FINAL' : 'INFORME PARCIAL',
       generatedAt,
       finishedAt: kind === 'final' ? generatedAt : null,
+      dateTimeFormat: this.journeyData.dateTimeFormat(),
       journey: {
         advisorName: journey.advisorName,
         advisorCode: journey.advisorCode,
