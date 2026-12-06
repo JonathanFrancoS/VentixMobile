@@ -2,10 +2,11 @@ import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router, RouterLink } from '@angular/router';
-import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
+import { SplashScreen } from '@capacitor/splash-screen';
 import { AlertController, MenuController, provideIonicAngular, ToastController } from '@ionic/angular';
+import type { jsPDF } from 'jspdf';
 import { afterEach, vi } from 'vitest';
 
 import { AppComponent } from './app.component';
@@ -15,8 +16,8 @@ import { QuotaStateService } from './quotas/quota-state.service';
 import { ReportPdfService } from './reports/report-pdf.service';
 import { SalesStateService } from './sales/sales-state.service';
 
-vi.mock('@capacitor/app', () => ({
-  App: { exitApp: vi.fn().mockResolvedValue(undefined) },
+vi.mock('@capacitor/splash-screen', () => ({
+  SplashScreen: { hide: vi.fn().mockResolvedValue(undefined) },
 }));
 
 @Component({ standalone: true, template: '' })
@@ -30,6 +31,7 @@ describe('AppComponent', () => {
   beforeEach(async () => {
     await Preferences.remove({ key: 'ventix.sales.v1' });
     await Preferences.remove({ key: 'ventix.observations.v1' });
+    vi.mocked(SplashScreen.hide).mockClear();
     const alert = {
       present: vi.fn().mockResolvedValue(undefined),
     };
@@ -50,10 +52,12 @@ describe('AppComponent', () => {
         { provide: ToastController, useValue: { create: createToast } },
       ],
     }).compileComponents();
+    vi.spyOn(TestBed.inject(ReportPdfService), 'createPdf').mockResolvedValue({} as jsPDF);
   });
 
   afterEach(async () => {
     vi.restoreAllMocks();
+    document.getElementById('startup-splash-fallback')?.remove();
     await Preferences.remove({ key: 'ventix.sales.v1' });
     await Preferences.remove({ key: 'ventix.observations.v1' });
   });
@@ -71,6 +75,60 @@ describe('AppComponent', () => {
     const splash = fixture.nativeElement.querySelector('.startup-splash') as HTMLElement | null;
     expect(splash?.querySelector('.splash-symbol')?.getAttribute('src')).toBe('/assets/splash1.png');
     expect(splash?.querySelector('.splash-branding')?.getAttribute('src')).toBe('/assets/splash-branding1.png');
+  });
+
+  it('keeps the HTML splash visible while the native splash transitions away', async () => {
+    vi.spyOn(Capacitor, 'isNativePlatform').mockReturnValue(true);
+    const fallback = document.createElement('div');
+    fallback.id = 'startup-splash-fallback';
+    fallback.className = 'startup-splash';
+    fallback.innerHTML = '<img src="/assets/splash1.png" alt=""><img src="/assets/splash-branding1.png" alt="">';
+    document.body.append(fallback);
+    const hideNativeSplash = vi.spyOn(SplashScreen, 'hide').mockImplementation(async () => {
+      expect(document.getElementById('startup-splash-fallback')).toBe(fallback);
+    });
+    const fixture = TestBed.createComponent(AppComponent);
+    fixture.detectChanges();
+
+    await vi.waitFor(() => expect(hideNativeSplash).toHaveBeenCalled());
+    expect(fallback.isConnected).toBe(true);
+    expect(fixture.nativeElement.querySelector('.startup-splash')).not.toBeNull();
+    await new Promise<void>((resolve) => setTimeout(resolve, 275));
+    expect(fallback.isConnected).toBe(false);
+  });
+
+  it('keeps the splash visible until initial journey data is ready', async () => {
+    let finishJourneyInitialization: (() => void) | undefined;
+    const journeyData = TestBed.inject(JourneyDataService);
+    vi.spyOn(TestBed.inject(JourneyDataService), 'initialize').mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          finishJourneyInitialization = resolve;
+        }),
+    );
+    const fixture = TestBed.createComponent(AppComponent);
+    fixture.detectChanges();
+    await TestBed.inject(Router).navigateByUrl('/folder/Inicio');
+    await new Promise<void>((resolve) => setTimeout(resolve, 1900));
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.startup-splash')).not.toBeNull();
+
+    finishJourneyInitialization?.();
+    journeyData.initialized.set(true);
+    await Promise.resolve();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.startup-splash')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('app-journey-onboarding')).toBeNull();
+
+    await vi.waitFor(
+      () => {
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('.startup-splash')).toBeNull();
+      },
+      { timeout: 2500 },
+    );
+    expect(fixture.nativeElement.querySelector('app-journey-onboarding')).not.toBeNull();
   });
 
   it('should show navigation items without labels and place the close-shift button at the bottom', async () => {
@@ -104,7 +162,6 @@ describe('AppComponent', () => {
 
   it('confirms closing the journey and clears sales, quotas, observations, and journey data', async () => {
     vi.spyOn(Capacitor, 'getPlatform').mockReturnValue('android');
-    const exitApp = vi.spyOn(App, 'exitApp').mockImplementation(async () => undefined);
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
 
@@ -143,14 +200,27 @@ describe('AppComponent', () => {
     await vi.waitFor(() => expect(closeMenu).toHaveBeenCalledOnce());
     fixture.detectChanges();
 
+    await vi.waitFor(() => expect(createToast).toHaveBeenCalledOnce(), { timeout: 2000 });
     expect(downloadPdf).toHaveBeenCalledOnce();
     expect(downloadPdf.mock.calls[0][1]).toContain('Cierre-Final');
-    expect(exitApp).toHaveBeenCalledOnce();
+    expect(createToast).toHaveBeenCalledWith({
+      message: 'PDF de cierre descargado. La jornada se reinició correctamente.',
+      duration: 3500,
+      position: 'bottom',
+      color: 'success',
+    });
     expect(salesState.quantities()).toEqual({});
     expect(quotaState.totals()['aguardiente']).toBe(0);
     expect(observations.observations()).toEqual([]);
     expect(journeyData.hasData()).toBe(false);
-    expect(fixture.nativeElement.querySelector('app-journey-onboarding')).not.toBeNull();
+    await vi.waitFor(
+      () => {
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('app-journey-onboarding')).not.toBeNull();
+      },
+      { timeout: 3000 },
+    );
+    expect(TestBed.inject(Router).url).toBe('/folder/Inicio');
   });
 
   it('keeps the active journey intact when close is canceled', async () => {
@@ -210,9 +280,16 @@ describe('AppComponent', () => {
       city: '',
     });
     fixture.detectChanges();
+    await TestBed.inject(Router).navigateByUrl('/folder/Inicio');
 
     expect(fixture.nativeElement.querySelector('app-journey-onboarding')).toBeNull();
-    expect(fixture.nativeElement.querySelector('app-quota-onboarding')).not.toBeNull();
+    await vi.waitFor(
+      () => {
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('app-quota-onboarding')).not.toBeNull();
+      },
+      { timeout: 2500 },
+    );
   });
 
   it('shows an automatically dismissed toast after closing on iOS', async () => {
@@ -244,7 +321,13 @@ describe('AppComponent', () => {
       position: 'bottom',
       color: 'success',
     });
-    expect(fixture.nativeElement.querySelector('app-journey-onboarding')).not.toBeNull();
+    await vi.waitFor(
+      () => {
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('app-journey-onboarding')).not.toBeNull();
+      },
+      { timeout: 3000 },
+    );
     expect(TestBed.inject(Router).url).toBe('/folder/Inicio');
   });
 });

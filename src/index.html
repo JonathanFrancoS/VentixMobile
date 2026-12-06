@@ -14,6 +14,55 @@
     <meta name="format-detection" content="telephone=no" />
     <meta name="msapplication-tap-highlight" content="no" />
 
+    <style>
+      .startup-splash {
+        position: fixed;
+        z-index: 10000;
+        inset: 0;
+        display: grid;
+        align-content: center;
+        justify-items: center;
+        gap: 0;
+        padding: 24px;
+        background: #0a192f url('/assets/splash-fondo.png') center / cover no-repeat;
+        color: #ffffff;
+      }
+
+      #startup-splash-fallback {
+        z-index: 2147483647;
+      }
+
+      .startup-splash .splash-symbol {
+        width: min(68vw, 240px);
+        height: auto;
+        max-height: 240px;
+        object-fit: contain;
+        object-position: center;
+      }
+
+      .startup-splash .splash-branding {
+        width: min(120vw, 440px);
+        height: auto;
+        max-height: 126px;
+        margin-top: -8px;
+        object-fit: contain;
+        object-position: center;
+        transform: scale(1.4);
+      }
+
+      @media (max-height: 500px) {
+        .startup-splash .splash-symbol {
+          width: min(44vw, 140px);
+          max-height: 140px;
+        }
+
+        .startup-splash .splash-branding {
+          width: min(75vw, 260px);
+          max-height: 75px;
+        }
+      }
+    </style>
+
     <link rel="icon" type="image/png" href="assets/icon/favicon.png?v=2" />
 
     <!-- add to homescreen for ios -->
@@ -22,6 +71,10 @@
   </head>
 
   <body>
+    <div id="startup-splash-fallback" class="startup-splash" aria-hidden="true">
+      <img class="splash-symbol" src="/assets/splash1.png" alt="" />
+      <img class="splash-branding" src="/assets/splash-branding1.png" alt="" />
+    </div>
     <app-root></app-root>
   </body>
 </html>

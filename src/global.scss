@@ -1330,45 +1330,6 @@ app-commercial-report .report-error {
   font-size: 12px;
 }
 
-app-root .startup-splash {
-  position: fixed;
-  z-index: 10000;
-  inset: 0;
-  display: grid;
-  align-content: center;
-  justify-items: center;
-  gap: 12px;
-  padding: 24px;
-  background: var(--app-color-navy-deep) url('/assets/splash-fondo.png') center / cover no-repeat;
-  color: #ffffff;
-  animation: startup-splash-appear 300ms ease-out both;
-}
-
-app-root .startup-splash .splash-symbol {
-  width: min(52vw, 220px);
-  height: auto;
-}
-
-app-root .startup-splash .splash-branding {
-  width: min(78vw, 360px);
-  height: auto;
-}
-
-@keyframes startup-splash-appear {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  app-root .startup-splash {
-    animation: none;
-  }
-}
-
 @media (max-width: 599px) {
   ion-modal.report-preview-modal {
     --width: calc(100vw - 20px);

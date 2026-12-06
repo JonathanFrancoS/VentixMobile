@@ -1,6 +1,5 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, type AfterViewInit } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
-import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { SplashScreen } from '@capacitor/splash-screen';
 import {
@@ -75,11 +74,12 @@ import { SalesStateService } from './sales/sales-state.service';
     QuotaOnboardingComponent,
   ],
 })
-export class AppComponent {
+export class AppComponent implements AfterViewInit {
   protected readonly showSplash = signal(true);
   protected readonly showJourneyWizard = computed(
     () =>
       !this.closingJourney() &&
+      !this.showSplash() &&
       this.journeyData.initialized() &&
       this.quotaState.initialized() &&
       this.salesState.initialized() &&
@@ -89,6 +89,7 @@ export class AppComponent {
   protected readonly showQuotaWizard = computed(
     () =>
       !this.closingJourney() &&
+      !this.showSplash() &&
       this.journeyData.initialized() &&
       this.quotaState.initialized() &&
       this.salesState.initialized() &&
@@ -110,9 +111,12 @@ export class AppComponent {
   private readonly observationsService = inject(ObservationsService);
   private readonly reportService = inject(CommercialReportService);
   private readonly reportPdfService = inject(ReportPdfService);
-  private readonly splashStartedAt = Date.now();
   private nativeSplashFallback: ReturnType<typeof setTimeout> | undefined;
-  private splashDismissalStarted = false;
+  private initialRouteReady = false;
+  private journeyDataReady = false;
+  private splashDismissalScheduled = false;
+  private nativeSplashHidden = false;
+  private nativeSplashHidePromise: Promise<void> | undefined;
 
   protected readonly appPages = [
     { title: 'Inicio', url: '/folder/Inicio', icon: 'home-outline', activeIcon: 'home' },
@@ -150,10 +154,13 @@ export class AppComponent {
       logOutOutline,
     });
 
-    void this.loadJourneyData();
+    void this.loadJourneyData().finally(() => {
+      this.journeyDataReady = true;
+      this.scheduleSplashDismissal();
+    });
 
     if (Capacitor.isNativePlatform()) {
-      this.nativeSplashFallback = setTimeout(() => void this.dismissSplash(), 10000);
+      this.nativeSplashFallback = setTimeout(() => void this.hideNativeSplash(), 10000);
     }
 
     this.router.events
@@ -162,9 +169,18 @@ export class AppComponent {
         take(1),
       )
       .subscribe(() => {
-        const remainingTime = Math.max(0, 1200 - (Date.now() - this.splashStartedAt));
-        setTimeout(() => void this.dismissSplash(), remainingTime);
+        this.initialRouteReady = true;
+        this.scheduleSplashDismissal();
       });
+
+    if (this.router.navigated) {
+      this.initialRouteReady = true;
+      this.scheduleSplashDismissal();
+    }
+  }
+
+  ngAfterViewInit(): void {
+    void this.revealStartupSplash();
   }
 
   protected retryJourneyLoad(): void {
@@ -193,31 +209,20 @@ export class AppComponent {
     let journeyClosed = false;
     let closeToastMessage: string | undefined;
     try {
-      const platform = Capacitor.getPlatform();
       const report = this.reportService.createSnapshot('final');
       const pdf = await this.reportPdfService.createPdf(report);
       await this.reportPdfService.downloadPdf(pdf, this.reportPdfService.filename(report));
       pdfDownloaded = true;
-      await this.journeyLifecycle.closeJourney({ navigateToHome: platform !== 'android' });
+      await this.journeyLifecycle.closeJourney();
       journeyClosed = true;
       await this.menuController.close();
-      if (platform === 'android') {
-        try {
-          await App.exitApp();
-          return;
-        } catch (error) {
-          console.error('La jornada se cerró, pero Android no pudo cerrar la aplicación automáticamente.', error);
-          closeToastMessage = 'PDF descargado y jornada reiniciada. Puedes cerrar la aplicación manualmente.';
-        }
-      } else {
-        closeToastMessage = 'PDF de cierre descargado. La jornada se reinició correctamente.';
-      }
+      closeToastMessage = 'PDF de cierre descargado. La jornada se reinició correctamente.';
     } catch (error) {
       console.error('No se pudo cerrar la jornada actual.', error);
       const message = !pdfDownloaded
         ? 'No se pudo generar o descargar el PDF; la jornada no se borró. Revisa el almacenamiento e inténtalo nuevamente.'
         : journeyClosed
-          ? 'El PDF se descargó y la jornada se cerró, pero no se pudo terminar el proceso de salida. Puedes cerrar la aplicación manualmente.'
+          ? 'El PDF se descargó y la jornada se cerró, pero no se pudo completar la navegación. La aplicación permanecerá abierta.'
           : 'El PDF se descargó, pero no se pudo completar el borrado de la jornada. Revisa los datos antes de volver a intentarlo.';
       await this.showCloseJourneyError(message);
       return;
@@ -240,7 +245,10 @@ export class AppComponent {
         this.observationsService.initialize(),
       ]);
     } catch (error) {
-      console.error('No se pudieron cargar los datos guardados de la jornada, las cuotas, las ventas y las observaciones.', error);
+      console.error(
+        'No se pudieron cargar los datos guardados de la jornada, las cuotas, las ventas y las observaciones.',
+        error,
+      );
       this.journeyLoadError.set(true);
     }
   }
@@ -264,25 +272,83 @@ export class AppComponent {
     await toast.present();
   }
 
-  private async dismissSplash(): Promise<void> {
-    if (this.splashDismissalStarted) {
+  private scheduleSplashDismissal(): void {
+    if (!this.initialRouteReady || !this.journeyDataReady || this.splashDismissalScheduled) {
       return;
     }
 
-    this.splashDismissalStarted = true;
+    this.splashDismissalScheduled = true;
     if (this.nativeSplashFallback) {
       clearTimeout(this.nativeSplashFallback);
     }
 
+    void this.dismissSplash();
+  }
+
+  private async dismissSplash(): Promise<void> {
+    await new Promise<void>((resolve) => setTimeout(resolve, 1800));
+    this.showSplash.set(false);
+  }
+
+  private async revealStartupSplash(): Promise<void> {
+    await this.waitForStartupSplashPaint();
+
     if (Capacitor.isNativePlatform()) {
-      try {
-        await SplashScreen.hide();
-        await new Promise<void>((resolve) => setTimeout(resolve, 200));
-      } catch (error) {
-        console.error('No se pudo ocultar el splash nativo de Capacitor.', error);
-      }
+      await this.hideNativeSplash();
+      await new Promise<void>((resolve) => setTimeout(resolve, 250));
     }
 
-    this.showSplash.set(false);
+    document.getElementById('startup-splash-fallback')?.remove();
+  }
+
+  private async waitForStartupSplashPaint(): Promise<void> {
+    const splashes = document.querySelectorAll<HTMLElement>('.startup-splash');
+    const images = Array.from(splashes).flatMap((splash) => Array.from(splash.querySelectorAll('img')));
+    await Promise.all(
+      images.map(async (image) => {
+        if (typeof image.decode !== 'function') {
+          return;
+        }
+
+        try {
+          await image.decode();
+        } catch (error) {
+          if (image.naturalWidth === 0) {
+            console.error(`No se pudo cargar la imagen del splash: ${image.currentSrc || image.src}`, error);
+          }
+        }
+      }),
+    );
+
+    if (typeof requestAnimationFrame !== 'function') {
+      return;
+    }
+
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+    });
+  }
+
+  private async hideNativeSplash(): Promise<void> {
+    if (!Capacitor.isNativePlatform() || this.nativeSplashHidden) {
+      return;
+    }
+
+    if (!this.nativeSplashHidePromise) {
+      this.nativeSplashHidePromise = SplashScreen.hide()
+        .then(() => {
+          this.nativeSplashHidden = true;
+          if (this.nativeSplashFallback) {
+            clearTimeout(this.nativeSplashFallback);
+            this.nativeSplashFallback = undefined;
+          }
+        })
+        .catch((error: unknown) => {
+          this.nativeSplashHidePromise = undefined;
+          console.error('No se pudo ocultar el splash nativo de Capacitor.', error);
+        });
+    }
+
+    await this.nativeSplashHidePromise;
   }
 }

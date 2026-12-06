@@ -27,8 +27,11 @@ ion-menu .menu-branding {
 
 ion-menu .menu-branding img {
   display: block;
-  width: min(100%, 190px);
+  width: min(100%, 160px);
   height: auto;
+  max-height: 48px;
+  object-fit: contain;
+  object-position: center;
 }
 
 ion-menu .menu-branding span {
